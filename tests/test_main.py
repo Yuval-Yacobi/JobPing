@@ -152,6 +152,34 @@ def test_three_failures_in_a_row_send_exactly_one_health_email(world):
     assert health == ["[JobPing] PROBLEM: Intel could not be checked"]
 
 
+def test_recovery_after_a_problem_sends_one_recovered_email(world):
+    world.intel.jobs = [job("A")]
+    world.run()                                   # ok
+    world.intel.error = FetchError("HTTP 429")
+    for _ in range(3):
+        world.run()                               # 3 failures → PROBLEM email
+    world.intel.error = None
+    world.notifier.sent.clear()
+
+    world.run()                                   # working again
+    world.run()                                   # still working: no second email
+
+    assert world.notifier.subjects() == ["[JobPing] RECOVERED: Intel is working again"]
+
+
+def test_no_recovered_email_without_a_problem_email(world):
+    world.intel.jobs = [job("A")]
+    world.run()
+    world.intel.error = FetchError("HTTP 503")
+    world.run()                                   # only 1 failure: no PROBLEM email
+    world.intel.error = None
+    world.notifier.sent.clear()
+
+    world.run()
+
+    assert world.notifier.sent == []
+
+
 def test_sudden_drop_to_zero_sends_health_email(world):
     world.intel.jobs = [job(str(i)) for i in range(10)]
     world.run()
@@ -162,6 +190,10 @@ def test_sudden_drop_to_zero_sends_health_email(world):
 
     health = [s for s in world.notifier.subjects() if "PROBLEM" in s]
     assert health == ["[JobPing] PROBLEM: Intel could not be checked"]
+
+    world.intel.jobs = [job("back")]              # jobs are back → recovered
+    world.run()
+    assert world.notifier.subjects()[-1] == "[JobPing] RECOVERED: Intel is working again"
 
 
 def test_failed_email_is_retried_next_run(world):

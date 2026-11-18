@@ -25,6 +25,7 @@ from jobping.messages import (
     combined_summary_message,
     health_message,
     job_message,
+    recovered_message,
     summary_message,
 )
 from jobping.models import Alert
@@ -78,6 +79,8 @@ def run_once(
         check_company(fetcher, rules, repo, report)
         if needs_health_alert(repo, fetcher.company):
             repo.add_alert("health", fetcher.company)
+        elif needs_recovery_alert(repo, fetcher.company):
+            repo.add_alert("recovered", fetcher.company)
     send_pending_alerts(repo, notifier, names, report)
     return report
 
@@ -134,6 +137,22 @@ def needs_health_alert(repo: Repository, company: str) -> bool:
     return False
 
 
+def needs_recovery_alert(repo: Repository, company: str) -> bool:
+    """Is a company working again after a PROBLEM email?
+
+    True when the latest run succeeded with jobs, and the newest status email for
+    this company was a 'health' (problem) one, so every problem email is followed
+    by exactly one 'recovered' email.
+    """
+    latest = repo.recent_runs(company, limit=1)
+    return (
+        bool(latest)
+        and latest[0].status == "ok"
+        and (latest[0].jobs_fetched or 0) > 0
+        and repo.last_status_alert(company) == "health"
+    )
+
+
 def send_pending_alerts(repo: Repository, notifier: Notifier, names: dict[str, str], report: RunReport) -> None:
     """Send every pending alert, including ones that failed in earlier runs.
 
@@ -173,6 +192,8 @@ def build_message(alert: Alert, company_name: str, repo: Repository) -> Message:
             return summary_message(company_name, repo.relevant_jobs(alert.company))
         case "health":
             return health_message(company_name, repo.recent_runs(alert.company, limit=5))
+        case "recovered":
+            return recovered_message(company_name, repo.recent_runs(alert.company, limit=1)[0])
         case _:
             raise ValueError(f"unknown alert kind: {alert.kind}")
 

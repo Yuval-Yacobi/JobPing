@@ -12,7 +12,10 @@ from pathlib import Path
 from jobping.models import Alert, JobPosting, Run
 
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 1       # bump this when schema.sql changes (and add an upgrade step)
+MIGRATIONS_DIR = Path(__file__).with_name("migrations")
+# The latest schema version. To change the schema: update schema.sql (for new databases)
+# AND add migrations/00N_<name>.sql (to upgrade existing ones), then bump this number.
+SCHEMA_VERSION = 2
 MAX_SEND_ATTEMPTS = 5    # after this many failed sends, an alert is marked 'failed'
 
 
@@ -63,12 +66,23 @@ class Repository:
         if version > SCHEMA_VERSION:
             raise RuntimeError(f"database is version {version}, code only knows {SCHEMA_VERSION}")
 
-        # version 0 = brand-new empty database: create all tables in ONE transaction,
-        # so a crash can never leave half the tables created.
-        script = SCHEMA_FILE.read_text(encoding="utf-8")
+        if version == 0:
+            # Brand-new empty database: create the latest schema directly.
+            self._run_script(SCHEMA_FILE, SCHEMA_VERSION)
+            return
+
+        # Older database: upgrade one version at a time (1 → 2 → ...), keeping all data.
+        for target in range(version + 1, SCHEMA_VERSION + 1):
+            (migration,) = MIGRATIONS_DIR.glob(f"{target:03d}_*.sql")   # exactly one file
+            self._run_script(migration, target)
+
+    def _run_script(self, script_file: Path, new_version: int) -> None:
+        """Run a SQL file and set the new version, in ONE transaction: all or nothing,
+        so a crash can never leave a half-created or half-upgraded database."""
+        script = script_file.read_text(encoding="utf-8")
         try:
             self._conn.executescript(
-                f"BEGIN;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
+                f"BEGIN;\n{script}\nPRAGMA user_version = {new_version};\nCOMMIT;"
             )
         except sqlite3.Error:
             self._conn.rollback()
@@ -183,8 +197,20 @@ class Repository:
 
     # --- Alerts (FR-5, FR-6) ----------------------------------------------------
 
+    def last_status_alert(self, company: str) -> str | None:
+        """The newest 'health' or 'recovered' alert kind for a company, or None.
+
+        'health' = a problem was reported and not yet resolved.
+        """
+        row = self._conn.execute(
+            "SELECT kind FROM alerts WHERE company = ? AND kind IN ('health', 'recovered')"
+            " ORDER BY created_at DESC, id DESC LIMIT 1",
+            (company,),
+        ).fetchone()
+        return row["kind"] if row else None
+
     def add_alert(self, kind: str, company: str) -> int:
-        """Create a 'summary' or 'health' alert (job alerts are made by save_job)."""
+        """Create a 'summary', 'health' or 'recovered' alert (job alerts are made by save_job)."""
         with self._conn:
             cursor = self._conn.execute(
                 "INSERT INTO alerts (kind, company, created_at) VALUES (?, ?, ?)",

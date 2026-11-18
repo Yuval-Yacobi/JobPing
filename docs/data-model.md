@@ -58,7 +58,7 @@ Companies are **not** a table. They live in the config file (ADR-001). Tables re
 | Column | Type | Null? | Description |
 |---|---|---|---|
 | `id` | INTEGER | no | Primary key |
-| `kind` | TEXT | no | `job` (FR-5), `summary` (FR-7) or `health` (FR-8) |
+| `kind` | TEXT | no | `job` (FR-5), `summary` (FR-7), `health` (FR-8) or `recovered` ("working again", schema v2) |
 | `job_id` | INTEGER | **yes** | FK → `jobs.id`. Set only when `kind = 'job'` |
 | `company` | TEXT | no | Which company this alert is about |
 | `status` | TEXT | no | `pending` → `sent`, or `failed` (after 5 failed send attempts, `MAX_SEND_ATTEMPTS`) |
@@ -140,8 +140,10 @@ SELECT * FROM alerts WHERE status = 'pending' ORDER BY created_at;
 | D5 | **Separate `alerts` table** with a status | A `was_alerted` column on `jobs` | Separates "seen" from "alerted", so a failed email is retried, not lost. Gives at-least-once delivery. |
 | D6 | One `alerts` table with a `kind` column for job, summary and health emails | A separate table per email type | All emails share the same send/retry logic. Health alerts are recorded so they aren't re-sent on every run. |
 
+| D7 | `recovered` alert after a `health` alert (schema **v2**, 2026-11-18) | No follow-up email | After a PROBLEM email, the user should know when the company works again. Rule: the newest status alert is `health` and the latest run succeeded with jobs → one `recovered` email. Added by a **migration** (`migrations/002_...sql`), which keeps existing data. |
+
 ## 7. Open / future
 
 - **Keyword change policy:** when the relevance rules change, should already-stored jobs that become relevant trigger alerts, a one-off summary, or nothing? Decide when this feature is built.
-- **Health-alert repeat policy:** how often to re-send a health alert while a site stays broken (e.g. once per day). Decide during implementation.
+- **Health-alert repeat policy:** ✅ decided in implementation: one `health` email when a problem **starts**, and one `recovered` email when it ends (no repeats in between).
 - **Data retention:** delete jobs not seen for N months? Not needed at v1 scale.

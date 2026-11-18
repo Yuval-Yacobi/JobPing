@@ -95,6 +95,21 @@ def health_message(company_name: str, runs: list[Run]) -> Message:
     return Message(subject, "\n".join(lines))
 
 
+def recovered_message(company_name: str, latest: Run) -> Message:
+    """A company that had a PROBLEM email is working again."""
+    subject = f"[JobPing] RECOVERED: {company_name} is working again"
+    lines = [
+        f"Good news: JobPing can check {company_name} again.",
+        "",
+        f"Latest check: {_israel_time(latest.started_at)}, {latest.jobs_fetched} jobs found.",
+        "Jobs posted while it was failing are still new to JobPing,",
+        "so you'll get an email for any relevant one.",
+        "",
+        SIGNATURE,
+    ]
+    return Message(subject, "\n".join(lines))
+
+
 def _city(location: str) -> str:
     """'Israel, Haifa' → 'Haifa'. Anything else (e.g. '2 Locations') stays as is."""
     return location.removeprefix("Israel, ")

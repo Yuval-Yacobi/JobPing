@@ -547,7 +547,19 @@ needs no code (NFR-5).
 
 ### General summary
 The SQL that **creates the database tables**: `jobs`, `alerts` and `runs`, exactly as
-designed in `docs/data-model.md`. It runs **once**, when the database file is new.
+designed in `docs/data-model.md`. It always holds the **latest** schema (now version 2)
+and runs **once**, when the database file is new. Existing databases are upgraded by
+**migrations** instead (see below).
+
+### `jobping/migrations/` — upgrading existing databases
+| File | What it does |
+|---|---|
+| `002_recovered_alert_kind.sql` | Version 1 → 2: allows the alert kind `recovered`. SQLite can't change a `CHECK` rule in place, so it uses the standard **table rebuild**: create `alerts_new` with the new rule → copy all rows → drop `alerts` → rename → recreate the indexes. |
+
+**The rule for future schema changes:** update `schema.sql` (for new databases) **and**
+add `migrations/00N_<name>.sql` (for existing ones), then increase `SCHEMA_VERSION`.
+A test builds a real version-1 database (from `tests/fixtures/schema_v1.sql`) and
+checks the upgrade keeps the data.
 
 ### What each part does
 
@@ -583,7 +595,8 @@ If we ever switch to PostgreSQL, only this file and `schema.sql` change.
 
 | Name | What it is / does |
 |---|---|
-| `SCHEMA_VERSION = 1` | The schema version this code expects. Increase it when `schema.sql` changes. |
+| `SCHEMA_VERSION = 2` | The schema version this code expects. |
+| `MIGRATIONS_DIR` | The `migrations/` folder with one upgrade file per version (`002_...sql`). |
 | `MAX_SEND_ATTEMPTS = 5` | After 5 failed sends, an alert is marked `failed` and no longer retried. |
 | `utc_now()` | The current time in UTC (the default clock). |
 | `_to_text(datetime)` | datetime → `'2026-11-18T09:15:00Z'`, the format stored in the database. |
@@ -595,7 +608,9 @@ If we ever switch to PostgreSQL, only this file and `schema.sql` change.
 |---|---|
 | `__init__(path, clock)` | Opens the database file (creating its folder if needed). `":memory:"` = a temporary database in memory (used in tests). Turns **foreign keys on** and creates the tables if the database is new. |
 | `close()`, `__enter__`, `__exit__` | Close the database. The last two allow `with Repository(...) as repo:`, which closes automatically. |
-| `_create_or_check_schema()` | Reads the version number stored in the database (`PRAGMA user_version`). 0 = new database → run `schema.sql`, all in **one transaction**. Newer than the code → stop with an error. |
+| `_create_or_check_schema()` | Reads the version stored in the database (`PRAGMA user_version`). **0** = new → run `schema.sql`. **Older** → run each migration in order (1→2→...), keeping all data. **Newer** than the code → stop with an error. |
+| `_run_script(file, version)` | Runs one SQL file **and** sets the new version number, in **one transaction**: all or nothing, so a crash can't leave a half-upgraded database. |
+| `last_status_alert(company)` | The newest `health` or `recovered` alert kind for a company. `'health'` means a problem was reported and hasn't been resolved yet. |
 | `start_run(company, kind)` | Records "a fetch started" (`status='running'`). Returns the run's ID. |
 | `finish_run(run_id, jobs_fetched, new_jobs)` | Marks the run `ok`, with its counts. |
 | `fail_run(run_id, error)` | Marks the run `failed`, with the error message. |
@@ -658,6 +673,7 @@ without any email, and a future WhatsApp notifier can reuse the same text.
 | `summary_message(company_name, jobs)` | First run for a company (FR-7): "now watching, N relevant jobs open," with each job and its link. Also sent when N = 0, as confirmation that watching started. |
 | `combined_summary_message(companies)` | **Several** companies had their first run together (e.g. a batch of 28 added at once): **one** email listing companies with relevant jobs first (with links), then one line naming the companies with none. Asked for by the user, so the inbox isn't flooded. |
 | `health_message(company_name, runs)` | A site seems broken (FR-8): the recent checks with time, status and error. |
+| `recovered_message(company_name, latest)` | The company works again after a PROBLEM email: "Good news...", the latest check's time and job count. |
 | `_city(location)` | `"Israel, Haifa"` → `"Haifa"` for the subject. Anything else (e.g. `"2 Locations"`) stays as it is. |
 | `_one_line(text)` | Collapses extra spaces and line breaks. A line break inside an email subject is not allowed. |
 | `_israel_time(moment)` | UTC → Israel time, as text like `18 Nov 2026, 11:15` (data model D4: store UTC, show local). |
@@ -747,6 +763,7 @@ This is the only file that connects all the other parts.
 | `run_once(fetchers, rules, repo, notifier, names)` | **The heart of JobPing.** Checks every company, adds health alerts where needed, sends pending emails, returns a `RunReport`. Receives all its parts as parameters, so tests can pass fakes. |
 | `check_company(fetcher, rules, repo, report)` | One company: is this its first run? → record run start → fetch → if it fails, record the failure and **return without raising** (NFR-4) → save every job (alert only if new, relevant and not first run) → on the first run, add one summary alert → record run finished. |
 | `needs_health_alert(repo, company)` | **Rule 1:** the last 3 runs failed and the one before didn't → `True`. **Rule 2:** the site suddenly returned 0 jobs after ≥ 5 → `True`. True only when a problem **starts**, so you get one email per problem, not one every 20 minutes. |
+| `needs_recovery_alert(repo, company)` | `True` when the latest run succeeded **with jobs**, and the company's newest status alert is `health`. So every PROBLEM email is followed by **exactly one** RECOVERED email, and there's none without a problem first. |
 | `send_pending_alerts(repo, notifier, names, report)` | Sends every pending alert (including leftovers from earlier runs). If **more than one first-run summary** is pending, they become **one combined email**. Each email remembers which alerts it covers: success → all of them `sent`, failure → all of them `mark_alert_failed` (retried next run together). |
 | `build_message(alert, company_name, repo)` | Chooses the right email text by alert kind: job / summary / health. |
 | `main(argv)` | Program entry point: reads the `--no-jitter` option, sets up logging, waits a random delay, builds the real parts (config, Gmail, database, HTTP client), calls `run_once`, logs a summary line. Returns an **exit code**: 0 = all good, 1 = something failed, 2 = crashed. |
@@ -880,6 +897,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | **SQL placeholders (`?`)** | Values passed separately from the SQL text, which prevents SQL injection | repository |
 | **Foreign key / UNIQUE / CHECK** | Rules the database itself enforces on the data | schema.sql |
 | **Index / partial index** | Makes searches fast / a rule that applies only to some rows | schema.sql |
+| **Migration** | A script that upgrades an existing database to a new schema version, keeping its data | migrations/ |
+| **Table rebuild** | SQLite's way to change a table's rules: new table → copy → drop old → rename | migrations/ |
 | **Upsert (`ON CONFLICT DO NOTHING`)** | "Insert, unless it already exists," in one step | repository |
 | **LEFT JOIN** | Combine two tables, keeping rows that have no match | repository |
 | **Context manager (`__enter__`/`__exit__`)** | What makes `with` work: automatic cleanup | repository |

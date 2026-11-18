@@ -2,6 +2,7 @@
 
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -52,8 +53,39 @@ def raw(repo: Repository, sql: str, *params):
 
 # --- Schema ---------------------------------------------------------------------
 
-def test_new_database_gets_schema_version_1(repo):
-    assert raw(repo, "PRAGMA user_version")[0] == 1
+def test_new_database_gets_the_latest_schema_version(repo):
+    assert raw(repo, "PRAGMA user_version")[0] == 2
+
+
+def test_version_1_database_is_upgraded_keeping_its_data(tmp_path):
+    # Build a real version-1 database (the schema as it was before 'recovered' existed).
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript((Path(__file__).parent / "fixtures" / "schema_v1.sql").read_text())
+    old.execute("INSERT INTO alerts (kind, company, status, created_at)"
+                " VALUES ('health', 'intel', 'sent', '2026-11-18T09:00:00Z')")
+    old.execute("PRAGMA user_version = 1")
+    old.commit()
+    old.close()
+
+    with Repository(path) as repo:
+        assert raw(repo, "PRAGMA user_version")[0] == 2
+        assert raw(repo, "SELECT kind, status FROM alerts")[:] == ("health", "sent")   # data kept
+        repo.add_alert("recovered", "intel")                                          # now allowed
+        assert repo.last_status_alert("intel") == "recovered"
+        # the "one alert per job" rule survived the table rebuild
+        assert raw(repo, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'alerts_one_per_job'")[0] == 1
+
+
+def test_last_status_alert(repo, clock):
+    assert repo.last_status_alert("intel") is None
+    repo.add_alert("health", "intel")
+    clock.advance(minutes=20)
+    repo.add_alert("summary", "intel")              # not a status alert: ignored
+    assert repo.last_status_alert("intel") == "health"
+    clock.advance(minutes=20)
+    repo.add_alert("recovered", "intel")
+    assert repo.last_status_alert("intel") == "recovered"
 
 
 def test_reopening_a_database_keeps_its_data(tmp_path):

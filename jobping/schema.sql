@@ -1,4 +1,5 @@
--- JobPing database schema, version 1.
+-- JobPing database schema, version 2 (the full, latest schema, used for NEW databases).
+-- Older databases are upgraded step by step by the files in migrations/.
 -- Design and reasoning: docs/data-model.md and ADR-002.
 --
 -- SQLite notes:
@@ -22,10 +23,10 @@ CREATE TABLE jobs (
     UNIQUE (company, external_id)             -- one row per real job (FR-6)
 );
 
--- Every email JobPing intends to send (job / summary / health).
+-- Every email JobPing intends to send (job / summary / health / recovered).
 CREATE TABLE alerts (
     id         INTEGER PRIMARY KEY,
-    kind       TEXT    NOT NULL CHECK (kind IN ('job', 'summary', 'health')),
+    kind       TEXT    NOT NULL CHECK (kind IN ('job', 'summary', 'health', 'recovered')),
     job_id     INTEGER REFERENCES jobs (id),  -- only for kind = 'job'
     company    TEXT    NOT NULL,
     status     TEXT    NOT NULL DEFAULT 'pending'
