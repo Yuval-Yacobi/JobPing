@@ -1,0 +1,42 @@
+[
+  {
+    "id": "d85072cf-3d47-4c42-a760-2c691af6093b",
+    "text": "AI Algorithm Engineer - Vision Localization Group",
+    "categories": {
+      "commitment": "Full time",
+      "department": "R&D",
+      "location": "Jerusalem, Israel",
+      "team": "Vision",
+      "allLocations": ["Jerusalem, Israel"]
+    },
+    "country": "IL",
+    "createdAt": 1791279238155,
+    "workplaceType": "onsite",
+    "hostedUrl": "https://jobs.eu.lever.co/mobileye/d85072cf-3d47-4c42-a760-2c691af6093b",
+    "applyUrl": "https://jobs.eu.lever.co/mobileye/d85072cf-3d47-4c42-a760-2c691af6093b/apply"
+  },
+  {
+    "id": "e3011eb4-476d-4a98-bcc1-9473d13c338c",
+    "text": "Sales Manager",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Sales & Business Development",
+      "location": "Mumbai, India",
+      "team": "Sales Management",
+      "allLocations": ["Mumbai, India"]
+    },
+    "country": "IN",
+    "createdAt": 1791279238155,
+    "hostedUrl": "https://jobs.eu.lever.co/mobileye/e3011eb4-476d-4a98-bcc1-9473d13c338c"
+  },
+  {
+    "id": "0029e8b1-bdf1-4d0a-9895-7b5ee22c4837",
+    "text": "Software Engineering Student",
+    "categories": {
+      "location": "Munich, Germany",
+      "allLocations": ["Munich, Germany", "Petah Tikva, Israel"]
+    },
+    "country": "DE",
+    "hostedUrl": "https://jobs.eu.lever.co/mobileye/0029e8b1-bdf1-4d0a-9895-7b5ee22c4837"
+  }
+]

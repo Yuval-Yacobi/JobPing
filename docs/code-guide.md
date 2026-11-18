@@ -16,6 +16,7 @@ structures it uses (and why), and the special Python ideas you need to know.
    - 6b. [`jobping/fetchers/greenhouse.py`](#6b-jobpingfetchersgreenhousepy) — the Greenhouse adapter
    - 6c. [`jobping/locations.py`](#6c-jobpinglocationspy) — "is this location in Israel?"
    - 6d. [`jobping/fetchers/eightfold.py`](#6d-jobpingfetcherseightfoldpy) — the Eightfold adapter
+   - 6e. [`jobping/fetchers/lever.py`](#6e-jobpingfetchersleverpy) — the Lever adapter
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -420,6 +421,54 @@ clients. It asks the site for jobs with `location=Israel`, reads all pages
 
 ---
 
+## 6e. `jobping/fetchers/lever.py`
+
+### General summary
+The adapter for companies on **Lever** (Mobileye today). It uses Lever's **official
+public postings API**. One request returns **all** of a company's jobs as a JSON
+**list**. Lever runs two separate regions (**global** and **EU**), and Mobileye is on
+the EU one. Each job has a **country code**, so filtering to Israel is exact.
+
+**How Mobileye was found:** Mobileye's careers site looks custom, but its HTML
+contains links to `jobs.eu.lever.co/mobileye/...`, so it's a front for Lever. The
+job ID in the user's link (a UUID) matched a Lever posting ID.
+
+### Functions and constants
+
+| Name | What it is / does |
+|---|---|
+| `API_HOSTS` | `{"global": "api.lever.co", "eu": "api.eu.lever.co"}`: region → API address |
+| `__init__(company, client, *, site, region, sleep)` | Picks the API address for the region (an unknown region → `ValueError`: fail fast) and builds the URL for the company's `site` name. |
+| `fetch()` | One GET request with `mode=json`. Checks the answer is a **list** (otherwise fail loudly). Keeps Israeli jobs. Stores by ID. |
+| `_to_job(posting)` | Translates one posting. A missing `id`, `text` or `hostedUrl` → `FetchError`. |
+| `_in_israel(posting)` | `True` if `country == "IL"`, **or** the main location or any of `allLocations` is an Israeli place (a job listed in Munich **and** Petah Tikva counts). |
+
+### Translation table (Lever → JobPosting)
+
+| Lever field | JobPosting field |
+|---|---|
+| `id` (a UUID, e.g. `d85072cf-3d47-...`) | `external_id` |
+| `text` | `title` |
+| `categories.location` | `location` |
+| `hostedUrl` | `url` |
+| `createdAt` (**milliseconds** since 1970) | `posted_at` (÷ 1000, UTC) |
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **dict** `API_HOSTS` (region → host) | module constant | A lookup table: adding a region = one line, with no `if region == ...` chains. |
+| **dict** `jobs` (ID → job) | `fetch()` | No duplicates, as in every adapter. |
+| **list** `places` | `_in_israel` | The main location + all extra locations, checked in one `any(...)`. |
+
+### Special things to know
+- **UUID:** a 128-bit ID written as 36 characters (`d85072cf-3d47-4c42-...`). It's practically guaranteed to be unique without a central counter. Lever uses them as job IDs.
+- **Milliseconds vs. seconds:** Lever's `createdAt` is in **milliseconds**, while Eightfold's `postedTs` is in **seconds**. Mixing them up would give dates in the year 58,000! Hence `/ 1000`, and a test checks the exact time.
+- **Data residency (EU region):** some companies keep their data on European servers for privacy laws (like GDPR), so the same platform has two addresses.
+- **`any(...)`:** `True` if at least one item is true. It stops at the first match.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -438,7 +487,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -734,6 +783,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/fixtures/greenhouse_page.json` | A Greenhouse answer in the real format (one New York job, two Israeli jobs) |
 | `tests/test_eightfold.py` | The Eightfold fetcher: sends domain + Israel location, converts a real-format position (ID, URL, Unix time), drops a non-Israeli job the site let through, reads all pages, **error inside the body** fails loudly, `enabled: false` companies are skipped |
 | `tests/fixtures/eightfold_page.json` | An Eightfold answer in the real format (two Israeli positions, one in India) |
+| `tests/test_lever.py` | The Lever fetcher: the right regional API (EU / global), unknown region rejected, converts a real-format posting (UUID, milliseconds → UTC), keeps Israel by country code **or** any Israeli location, fails loudly |
+| `tests/fixtures/lever_postings.json` | A Lever answer in the real format (Jerusalem, Mumbai, and Munich + Petah Tikva) |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

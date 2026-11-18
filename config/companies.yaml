@@ -146,6 +146,15 @@ companies:
   # Broadcom (broadcom.wd1 / broadcom / External_Career) is on Workday too, but had
   # NO jobs in Israel on 2026-11-18, so there is no Israel filter to use yet.
 
+  # --- Lever: official public API. "site" = the company's Lever name; "region" = global or eu.
+  # Found through the user's browser check: careers.mobileye.com links to jobs.eu.lever.co.
+
+  - key: mobileye
+    name: Mobileye
+    platform: lever
+    site: mobileye
+    region: eu
+
   # --- Eightfold: GET https://{host}/api/pcsx/search?domain={domain}&location=Israel
 
   - key: amdocs

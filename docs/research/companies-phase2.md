@@ -54,6 +54,14 @@ The Israel filter IDs (facets) still need to be looked up per company, as was do
 - **Eightfold:** Amdocs's `/api/pcsx/search` answers `200` with the same format as Microsoft's, while Qualcomm's answers `429` (like Microsoft). So the blocking is per company, not per platform.
 - **Amazon:** `amazon.jobs/en/search.json` answers with JSON. The Israel filter parameter still needs to be found (the one tried returned all 10,000 jobs).
 
+## Browser checks by the user (resolving "unknown" companies)
+
+| Company | What the user sent | Finding | Status |
+|---|---|---|---|
+| Mobileye | `careers.mobileye.com/jobs` + one job link (`.../jobs/<name>/<uuid>`) | The custom site's HTML links to `jobs.eu.lever.co/mobileye/...`: **Lever, EU region**. The job's UUID matches a Lever posting ID. 173 jobs, **146 in Israel** (`country: "IL"`). | ✅ Added (Lever adapter) |
+
+Side finding: Mobileye's page also links to **Mentee Robotics** jobs on **Comeet** (`comeet.com/jobs/mentee_robotics/...`).
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").
