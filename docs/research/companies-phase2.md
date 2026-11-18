@@ -156,7 +156,9 @@ INFINIDAT (18), Majestic Labs (17), Samsung R&D Israel (15), AllCloud (15), Port
 Coralogix (10), Cognyte (9), Nuvoton Israel (9), Rapyd (8), BIScience (4), Checkmarx (3),
 Webbing (2), Surecomp, HyperGuest, Bluewhite, AlgoSec (1 each).
 
-**Not added (yet):** Vimeo, LIQUiDITY, env0, Green Invoice (page timed out, so retry later);
+**Not added (yet):** Vimeo, LIQUiDITY, env0, Green Invoice. The first try timed out; a retry
+(60s timeout) loaded the pages, but they have **no token**, because these companies currently have
+**no open positions** (their pages say so). Worth retrying in the future;
 ThriveDX, PTC (no token on their page). Deloitte and Somekh Chaikin (KPMG) skipped on
 purpose: accounting firms, not tech companies.
 

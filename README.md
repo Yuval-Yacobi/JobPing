@@ -61,8 +61,8 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
 | **Lever** (global + EU) | official public API | 2: Mobileye, Cloudinary |
 | **Eightfold** | the careers site's JSON API | 1: Amdocs (Microsoft, Qualcomm configured but disabled: they block automated clients) |
 
-How each company's platform was identified is documented in
-[`docs/research/`](docs/research/).
+**The full list of companies:** [`docs/companies.md`](docs/companies.md) (generated from the config).
+How each company's platform was identified is documented in [`docs/research/`](docs/research/).
 
 ## Reliability: what happens when things go wrong
 

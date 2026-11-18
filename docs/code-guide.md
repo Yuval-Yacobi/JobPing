@@ -867,6 +867,14 @@ then every 20 minutes. Run it once; it doesn't need to run again.
 
 **Uninstall:** `Unregister-ScheduledTask -TaskName JobPing -Confirm:$false`
 
+### `scripts/list_companies.py`
+Generates **`docs/companies.md`**, the list of all watched companies (summary by platform,
+then every company numbered, plus the disabled ones), **from `config/companies.yaml`**.
+Because the list is generated rather than written by hand, it can't go out of date:
+after changing the company list, run `.venv\Scripts\python.exe scripts/list_companies.py`.
+It uses a `defaultdict(list)` to group companies by platform (a dict that creates an
+empty list the first time a key is used), and sorts the biggest platform first.
+
 ---
 
 ## 14. Config files
