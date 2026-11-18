@@ -11,6 +11,10 @@ data/
 # Logs
 logs/
 
+# Editor settings (personal, differ per person)
+.idea/
+.vscode/
+
 # Python cache files (created automatically)
 __pycache__/
 *.pyc
