@@ -3,7 +3,7 @@
 A guide to every code file: what it does, what each function does, which data
 structures it uses (and why), and the special Python ideas you need to know.
 
-> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–3).
+> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–4).
 
 ## Contents
 
@@ -14,9 +14,11 @@ structures it uses (and why), and the special Python ideas you need to know.
 5. [`jobping/fetchers/client.py`](#5-jobpingfetchersclientpy) — polite HTTP requests
 6. [`jobping/fetchers/workday.py`](#6-jobpingfetchersworkdaypy) — the Workday adapter
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
-8. [Config files](#8-config-files)
-9. [Tests](#9-tests)
-10. [Glossary of Python ideas](#10-glossary-of-python-ideas)
+8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
+9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
+10. [Config files](#10-config-files)
+11. [Tests](#11-tests)
+12. [Glossary of Python ideas](#12-glossary-of-python-ideas)
 
 ---
 
@@ -39,10 +41,16 @@ models.py → JobPosting     every job, in one shared format
         │
         ▼
 relevance.py               is this job relevant for me?  (rules from config/relevance.yaml)
+        │
+        ▼
+repository.py              save the job; is it NEW?  → if so, create a pending alert
+        │                  (tables defined in schema.sql, stored in SQLite)
+        ▼
+(step 5) notifier.py       send the pending alerts by email
 ```
 
-Coming in later steps: the database (`repository.py`), email (`notifier.py`)
-and the program that runs everything (`main.py`).
+Coming in later steps: email (`notifier.py`) and the program that runs
+everything (`main.py`).
 
 ---
 
@@ -75,6 +83,30 @@ site a job came from (ADR-001 §3.2, *normalization*).
 - **`frozen=True`** makes the object **immutable**: it can't be changed after creation (`job.title = "x"` raises an error). This prevents accidental bugs, because a job is a fact we received and should never be edited.
 - **`datetime | None`** is a type hint meaning "either a datetime or nothing."
 - **`__post_init__`** is a special dataclass hook for checks after creation.
+
+### Class: `Alert` (added in step 4)
+One email waiting to be sent: a row of the `alerts` table, returned by the repository.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | `int` | the alert's ID in the database |
+| `kind` | `str` | `"job"`, `"summary"` or `"health"` |
+| `company` | `str` | which company it's about |
+| `attempts` | `int` | how many times sending already failed |
+| `job` | `JobPosting \| None` | the job, only for `kind == "job"` |
+
+### Class: `Run` (added in step 4)
+One fetch attempt for one company: a row of the `runs` table, used for the "site is broken" check.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `company`, `kind` | `int`, `str`, `str` | which run; `kind` is `"regular"` or `"full_scan"` |
+| `status` | `str` | `"running"`, `"ok"` or `"failed"` |
+| `started_at` | `datetime` | when it started (UTC) |
+| `jobs_fetched` | `int \| None` | how many jobs the site returned |
+| `error_message` | `str \| None` | why it failed |
+
+**Why separate classes and not raw database rows?** The rest of JobPing gets clean Python objects and never sees SQL or column names. That's what lets the database be swapped later (ADR-002).
 
 ---
 
@@ -287,7 +319,106 @@ needs no code (NFR-5).
 
 ---
 
-## 8. Config files
+## 8. `jobping/schema.sql`
+
+### General summary
+The SQL that **creates the database tables**: `jobs`, `alerts` and `runs`, exactly as
+designed in `docs/data-model.md`. It runs **once**, when the database file is new.
+
+### What each part does
+
+| Part | What it does |
+|---|---|
+| `CREATE TABLE jobs` | Every job ever seen. `UNIQUE (company, external_id)` lets the **database itself** guarantee one row per real job. |
+| `CREATE TABLE alerts` | Every email to send. `status` is `pending` → `sent` or `failed`. |
+| `CREATE TABLE runs` | One row per fetch attempt. Used for "first run?" (FR-7) and "site broken?" (FR-8). |
+| `CREATE UNIQUE INDEX alerts_one_per_job ... WHERE kind = 'job'` | At most **one job alert per job**. |
+| `CREATE INDEX alerts_by_status`, `runs_by_company_time` | Make the common searches fast. |
+
+### Special things to know
+- **`INTEGER PRIMARY KEY`:** SQLite numbers the rows automatically (1, 2, 3...).
+- **`NOT NULL`:** the column must always have a value.
+- **`CHECK (...)`:** a rule the database enforces on every row, e.g. `status IN ('pending', 'sent', 'failed')`. A typo like `'sentt'` is rejected.
+- **`REFERENCES jobs (id)`:** a **foreign key**: an alert can only point at a job that really exists.
+- **`UNIQUE`:** no two rows may have the same values in these columns.
+- **Index:** like the index at the back of a book. The database finds rows without reading the whole table.
+- **Partial index (`WHERE kind = 'job'`):** the uniqueness rule applies **only** to job alerts. Summary and health alerts have no job, so they must not be limited.
+- **Why rules in the database and not only in Python?** The database is the last line of defense: even if our code has a bug, it can't store a duplicate or a broken link.
+- **Times as text** (`'2026-11-18T09:15:00Z'`): SQLite has no real date type, and this ISO format sorts correctly as text.
+
+---
+
+## 9. `jobping/repository.py`
+
+### General summary
+The **only** file that talks to the database (ADR-002). Every other part of
+JobPing calls its methods (`save_job`, `pending_alerts`, ...) and never writes SQL.
+If we ever switch to PostgreSQL, only this file and `schema.sql` change.
+
+### Constants and helper functions
+
+| Name | What it is / does |
+|---|---|
+| `SCHEMA_VERSION = 1` | The schema version this code expects. Increase it when `schema.sql` changes. |
+| `MAX_SEND_ATTEMPTS = 5` | After 5 failed sends, an alert is marked `failed` and no longer retried. |
+| `utc_now()` | The current time in UTC (the default clock). |
+| `_to_text(datetime)` | datetime → `'2026-11-18T09:15:00Z'`, the format stored in the database. |
+| `_from_text(text)` | `'2026-11-18T09:15:00Z'` → datetime with the UTC timezone. |
+
+### Methods of `Repository`
+
+| Method | What it does |
+|---|---|
+| `__init__(path, clock)` | Opens the database file (creating its folder if needed). `":memory:"` = a temporary database in memory (used in tests). Turns **foreign keys on** and creates the tables if the database is new. |
+| `close()`, `__enter__`, `__exit__` | Close the database. The last two allow `with Repository(...) as repo:`, which closes automatically. |
+| `_create_or_check_schema()` | Reads the version number stored in the database (`PRAGMA user_version`). 0 = new database → run `schema.sql`, all in **one transaction**. Newer than the code → stop with an error. |
+| `start_run(company, kind)` | Records "a fetch started" (`status='running'`). Returns the run's ID. |
+| `finish_run(run_id, jobs_fetched, new_jobs)` | Marks the run `ok`, with its counts. |
+| `fail_run(run_id, error)` | Marks the run `failed`, with the error message. |
+| `has_successful_run(company)` | Has this company ever had an `ok` run? If not, this is the **first run**, so send one summary email (FR-7). |
+| `recent_runs(company, kind, limit)` | The latest runs, newest first. Used for "3 failures in a row?" (FR-8). |
+| `save_job(job, is_relevant, create_alert)` | **The most important method.** New job → insert it (+ a pending alert if asked), **in one transaction**, and return `True`. Already-seen job → update only `last_seen_at` and return `False`. |
+| `relevant_jobs(company)` | All relevant jobs of a company (for the summary email). |
+| `_row_to_job(row)` | Converts a database row into a `JobPosting`. |
+| `add_alert(kind, company)` | Creates a `summary` or `health` alert. |
+| `pending_alerts()` | All alerts not sent yet, **including leftovers from earlier runs**, each with its job attached. |
+| `mark_alert_sent(alert_id)` | `status='sent'` + `sent_at`. |
+| `mark_alert_failed(alert_id, error)` | `attempts + 1`. Stays `pending` (retried next run) until `MAX_SEND_ATTEMPTS`, then `failed`. |
+
+### How `save_job` knows a job is new
+```sql
+INSERT INTO jobs (...) VALUES (...)
+ON CONFLICT (company, external_id) DO NOTHING
+```
+"Insert the job, but if a job with the same company + ID already exists, do nothing."
+Then `cursor.rowcount` says how many rows were inserted: **1 = new, 0 = seen before.**
+The **database** decides, using its `UNIQUE` rule, in a single step. It's also faster
+and safer than first asking "does it exist?" and then inserting.
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **SQLite tables** | the whole database | Fixed, well-defined columns with rules (unique, foreign key, check), which is exactly our data (ADR-002). |
+| **`sqlite3.Row`** | every query result | Read columns by name (`row["title"]`) rather than by position (`row[2]`). Clearer, and doesn't break if columns are reordered. |
+| **tuple** `(job.company, job.external_id, ...)` | values for `?` placeholders | A fixed, ordered group of values that matches the order of the `?` marks. |
+| **list** of `JobPosting` / `Alert` / `Run` | return values | Clean Python objects for the rest of the code. |
+
+### Special things to know
+- **`?` placeholders:** values are never pasted into SQL text. `sqlite3` passes them separately, which **prevents SQL injection** (a classic security bug and a common interview question).
+- **Transactions with `with self._conn:`** everything inside is saved **together** (commit) or, if an error happens, **undone together** (rollback). In `save_job` this guarantees a new job and its alert can't be separated by a crash: the at-least-once delivery from the data model.
+- **`PRAGMA foreign_keys = ON`:** SQLite **ignores** foreign keys unless you switch them on for every connection. It's an easy trap to fall into.
+- **`PRAGMA user_version`:** a number SQLite keeps inside the database file. We use it as the **schema version** (ADR-002, Q-B).
+- **Injected clock (`clock` parameter):** the repository asks `self._clock()` for the time instead of the real clock, so tests use a fake clock and can check exact times. This is dependency injection again, like `sleep` in the fetchers.
+- **`LEFT JOIN`** (in `pending_alerts`): "give me every alert, plus its job **if it has one**." Summary and health alerts have no job, so a plain `JOIN` would lose them.
+- **`CASE WHEN ... THEN ... ELSE ... END`** (in `mark_alert_failed`): an if/else inside SQL. It decides `pending` or `failed` in the same update.
+- **`@staticmethod`:** a method that uses neither `self` nor `cls`. It's just a helper that lives in the class.
+- **`__enter__` / `__exit__`:** what makes a class work with `with`. These are called a *context manager*.
+- **`yield` in a pytest fixture:** the test runs at the `yield`; the code after it (closing the database) runs when the test finishes.
+
+---
+
+## 10. Config files
 
 | File | What it holds | Notes |
 |---|---|---|
@@ -298,7 +429,7 @@ needs no code (NFR-5).
 
 ---
 
-## 9. Tests
+## 11. Tests
 
 Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
@@ -307,6 +438,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_models.py` | `JobPosting`: date is optional, a date must have a timezone, the object can't be changed |
 | `tests/test_relevance.py` | ~30 titles (many real ones from our research) that must pass or be rejected, using the real `relevance.yaml` |
 | `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, loading the real company config |
+| `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/fixtures/workday_intel_page.json` | A **saved real answer** from Intel's site, used by the tests |
 
 ### Special things to know
@@ -321,7 +453,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
 ---
 
-## 10. Glossary of Python ideas
+## 12. Glossary of Python ideas
 
 | Idea | One-line explanation | Used in |
 |---|---|---|
@@ -345,3 +477,13 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | **Strategy pattern** | Interchangeable classes behind one shared interface | fetchers |
 | **Fail fast / fail loudly** | Stop with a clear error as soon as something is wrong | relevance, workday, registry |
 | **Exponential back-off** | Wait longer after each failure: 2s, 4s, 8s... | client |
+| **Repository pattern** | One module hides all database access behind simple methods | repository |
+| **Transaction** | A group of changes saved all together, or not at all | repository |
+| **SQL placeholders (`?`)** | Values passed separately from the SQL text, which prevents SQL injection | repository |
+| **Foreign key / UNIQUE / CHECK** | Rules the database itself enforces on the data | schema.sql |
+| **Index / partial index** | Makes searches fast / a rule that applies only to some rows | schema.sql |
+| **Upsert (`ON CONFLICT DO NOTHING`)** | "Insert, unless it already exists," in one step | repository |
+| **LEFT JOIN** | Combine two tables, keeping rows that have no match | repository |
+| **Context manager (`__enter__`/`__exit__`)** | What makes `with` work: automatic cleanup | repository |
+| **@staticmethod** | A helper method that uses neither `self` nor `cls` | repository |
+| **In-memory database (`":memory:"`)** | A temporary database that disappears when closed, ideal for tests | tests |

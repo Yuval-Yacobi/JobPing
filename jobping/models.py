@@ -22,3 +22,27 @@ class JobPosting:
         # A time without one is ambiguous, so we refuse it early.
         if self.posted_at is not None and self.posted_at.tzinfo is None:
             raise ValueError("posted_at must be timezone-aware (use UTC)")
+
+
+@dataclass(frozen=True)
+class Alert:
+    """One email waiting to be sent (a row of the `alerts` table)."""
+
+    id: int
+    kind: str                  # "job", "summary" or "health"
+    company: str
+    attempts: int              # how many times sending already failed
+    job: JobPosting | None     # the job, only when kind == "job"
+
+
+@dataclass(frozen=True)
+class Run:
+    """One fetch attempt for one company (a row of the `runs` table)."""
+
+    id: int
+    company: str
+    kind: str                  # "regular" or "full_scan"
+    status: str                # "running", "ok" or "failed"
+    started_at: datetime
+    jobs_fetched: int | None
+    error_message: str | None

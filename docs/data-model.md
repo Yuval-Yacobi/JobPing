@@ -61,7 +61,7 @@ Companies are **not** a table. They live in the config file (ADR-001). Tables re
 | `kind` | TEXT | no | `job` (FR-5), `summary` (FR-7) or `health` (FR-8) |
 | `job_id` | INTEGER | **yes** | FK → `jobs.id`. Set only when `kind = 'job'` |
 | `company` | TEXT | no | Which company this alert is about |
-| `status` | TEXT | no | `pending` → `sent`, or `failed` |
+| `status` | TEXT | no | `pending` → `sent`, or `failed` (after 5 failed send attempts, `MAX_SEND_ATTEMPTS`) |
 | `attempts` | INTEGER | no | Number of send attempts (starts at 0) |
 | `created_at` | TIMESTAMP (UTC) | no | When the alert was created |
 | `sent_at` | TIMESTAMP (UTC) | yes | When the email was sent successfully |
