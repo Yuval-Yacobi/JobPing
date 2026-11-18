@@ -165,8 +165,10 @@ def test_posting_missing_title_fails_loudly():
 
 def test_real_company_config_loads():
     fetchers = load_fetchers(ROOT / "config" / "companies.yaml", httpx.Client())
+    keys = [f.company for f in fetchers]
 
-    assert [f.company for f in fetchers] == ["intel", "nvidia"]
+    assert {"intel", "nvidia"} <= set(keys)
+    assert len(keys) == len(set(keys)), "company keys must be unique (they're stored in the database)"
 
 
 def test_unknown_platform_is_rejected(tmp_path):

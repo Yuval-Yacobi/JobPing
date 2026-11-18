@@ -589,7 +589,7 @@ then every 20 minutes. Run it once; it doesn't need to run again.
 | File | What it holds | Notes |
 |---|---|---|
 | `config/relevance.yaml` | The three keyword lists: `level`, `field`, `exclude` | Edit to change what counts as relevant. No code change. |
-| `config/companies.yaml` | The companies to watch: `key`, `name`, `platform` + platform settings | `key` is stored in the database, so **never change it**. The Workday `facets` are the location filters (Intel: 4 cities; NVIDIA: Israel). |
+| `config/companies.yaml` | The companies to watch: `key`, `name`, `platform` + platform settings | `key` is stored in the database, so **never change it**. The Workday `facets` are the location filters: usually one Israel country ID (shared by all Workday companies, only the filter name differs), or a list of office IDs when a company has no country filter (Intel, Palo Alto). |
 
 **Why YAML?** It's easy for humans to read and edit, it supports comments, and it maps directly to Python lists and dicts.
 
