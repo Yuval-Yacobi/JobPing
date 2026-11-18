@@ -3,7 +3,7 @@
 A guide to every code file: what it does, what each function does, which data
 structures it uses (and why), and the special Python ideas you need to know.
 
-> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–5).
+> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–6).
 
 ## Contents
 
@@ -18,15 +18,19 @@ structures it uses (and why), and the special Python ideas you need to know.
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
 10. [`jobping/messages.py`](#10-jobpingmessagespy) — the text of every email
 11. [`jobping/notifier.py`](#11-jobpingnotifierpy) — sends email through Gmail
-12. [Config files](#12-config-files)
-13. [Tests](#13-tests)
-14. [Glossary of Python ideas](#14-glossary-of-python-ideas)
+12. [`jobping/main.py` + `__main__.py`](#12-jobpingmainpy--__main__py) — one complete run
+13. [`scripts/install_task.ps1`](#13-scriptsinstall_taskps1) — the "alarm clock"
+14. [Config files](#14-config-files)
+15. [Tests](#15-tests)
+16. [Glossary of Python ideas](#16-glossary-of-python-ideas)
 
 ---
 
 ## 1. How the files work together
 
 ```
+Task Scheduler (every 20 min) → python -m jobping → main.py runs everything below, once
+
 config/companies.yaml      "watch Intel (Workday) and NVIDIA (Workday)"
         │
         ▼
@@ -53,8 +57,6 @@ messages.py                write the email text (subject + body)
         ▼
 notifier.py                send it through Gmail (secrets from .env)
 ```
-
-Coming in step 6: the program that runs everything in order (`main.py`).
 
 ---
 
@@ -305,6 +307,7 @@ needs no code (NFR-5).
 
 | Function | What it does |
 |---|---|
+| `company_names(path)` | Returns `{key: display name}`, e.g. `{"nvidia": "NVIDIA"}`, for email subjects. Built with a **dict comprehension**. |
 | `load_fetchers(path, client)` | Reads the YAML. For each company: takes out `key`, `platform` and `name`, finds the class for the platform in `PLATFORMS`, and creates the fetcher with the remaining settings. An unknown platform → `ValueError` (fail fast). |
 
 ### Data structures
@@ -500,7 +503,88 @@ notifier could be added later as another class, with nothing else changing.
 
 ---
 
-## 12. Config files
+## 12. `jobping/main.py` + `__main__.py`
+
+### General summary
+**One complete JobPing run**: for each company fetch → filter → save → create
+alerts; check whether any site looks broken; send all pending emails; write a log;
+exit. Task Scheduler starts it every 20 minutes ("run once, then exit", ADR-004).
+This is the only file that connects all the other parts.
+
+`__main__.py` (two lines) makes `python -m jobping` start `main()`.
+
+### Constants
+
+| Name | Value | Meaning |
+|---|---|---|
+| `ROOT`, `DB_PATH`, `LOG_PATH`, ... | paths | All built from the project folder, so the program works from any starting folder (Task Scheduler starts it elsewhere) |
+| `MAX_JITTER_SECONDS` | 120 | Random start delay of 0–2 minutes, so requests don't hit sites at exact times (ADR-001) |
+| `FAILURES_BEFORE_HEALTH_ALERT` | 3 | 3 failed runs in a row → "site broken" email (FR-8) |
+| `MIN_JOBS_FOR_DROP_CHECK` | 5 | "Suddenly 0 jobs" only counts if the site had at least 5 before |
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `run_once(fetchers, rules, repo, notifier, names)` | **The heart of JobPing.** Checks every company, adds health alerts where needed, sends pending emails, returns a `RunReport`. Receives all its parts as parameters, so tests can pass fakes. |
+| `check_company(fetcher, rules, repo, report)` | One company: is this its first run? → record run start → fetch → if it fails, record the failure and **return without raising** (NFR-4) → save every job (alert only if new, relevant and not first run) → on the first run, add one summary alert → record run finished. |
+| `needs_health_alert(repo, company)` | **Rule 1:** the last 3 runs failed and the one before didn't → `True`. **Rule 2:** the site suddenly returned 0 jobs after ≥ 5 → `True`. True only when a problem **starts**, so you get one email per problem, not one every 20 minutes. |
+| `send_pending_alerts(repo, notifier, names, report)` | Sends every pending alert (including leftovers from earlier runs). Success → `sent`. Failure → `mark_alert_failed` (retried next run). |
+| `build_message(alert, company_name, repo)` | Chooses the right email text by alert kind: job / summary / health. |
+| `main(argv)` | Program entry point: reads the `--no-jitter` option, sets up logging, waits a random delay, builds the real parts (config, Gmail, database, HTTP client), calls `run_once`, logs a summary line. Returns an **exit code**: 0 = all good, 1 = something failed, 2 = crashed. |
+| `setup_logging()` | Log to `logs/jobping.log` (and to the screen when there is one). |
+
+### The order inside `check_company` matters
+`has_successful_run` is asked **before** this run is recorded. Otherwise the current
+run would count itself, and the first run would never be detected.
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **dataclass** `RunReport` (not frozen) | counts during a run | Named counters that are **updated** as the run goes on (so not frozen). The `ok` property gives a yes/no answer for the exit code. |
+| **dict** `names` (key → display name) | email subjects | Look up "nvidia" → "NVIDIA" in O(1). `names.get(key, key)` falls back to the key if a company was removed from config. |
+| **list** of `Run` (newest first) | `needs_health_alert` | Slicing (`runs[:3]`) gives "the latest 3" directly. |
+
+### Special things to know
+- **"Run once, then exit":** no endless loop inside the program. If a run crashes, the next one starts fresh 20 minutes later.
+- **`except Exception` per company:** catches *any* error from one adapter (even a bug), records it, and moves on to the next company. This is how NFR-4 becomes real.
+- **`match alert.kind: case "job": ...`** is Python's `match` statement (structural pattern matching), a clean alternative to a long `if/elif` chain. `case _:` means "anything else."
+- **`next((r for r in runs if ...), None)`:** finds the **first** item that matches, or `None` if there's none. The part in parentheses is a *generator expression*.
+- **`new_relevant += relevant`:** in Python `True` counts as 1 and `False` as 0, so this adds 1 only for relevant jobs.
+- **Logging (`logging` module):** each line gets a time and a level (INFO / WARNING / ERROR). `log.exception(...)` also writes the full error trace. Better than `print`, because it goes to a file you can read later.
+- **`RotatingFileHandler`:** when the log reaches 1 MB, it starts a new file and keeps only the last 4. So **logs can never fill the disk**.
+- **`argparse`:** reads command-line options like `--no-jitter` and creates `--help` automatically.
+- **Exit codes:** a number a program returns when it ends. 0 means success; Task Scheduler shows it as "Last Run Result."
+- **`raise SystemExit(main())`** (in `__main__.py`): ends the program with `main()`'s exit code.
+- **`python -m jobping`:** `-m` runs a *package*; Python looks for `jobping/__main__.py`.
+- **`@property`:** `report.ok` is read like a field but is calculated each time.
+
+---
+
+## 13. `scripts/install_task.ps1`
+
+### General summary
+A PowerShell script that registers JobPing in **Windows Task Scheduler** (ADR-004):
+run `pythonw -m jobping` in the project folder, starting 1 minute after installing,
+then every 20 minutes. Run it once; it doesn't need to run again.
+
+### Settings it chooses, and why
+
+| Setting | Why |
+|---|---|
+| `pythonw.exe` (not `python.exe`) | Runs **without** a black console window popping up every 20 minutes |
+| `-WorkingDirectory` = project folder | So `python -m jobping` finds the `jobping` package |
+| `-StartWhenAvailable` | A run missed while the PC slept or was off starts as soon as it wakes |
+| `-MultipleInstances IgnoreNew` | Never two runs at the same time (they would compete for the database) |
+| `-ExecutionTimeLimit 15 min` | Stops a run that hangs, so it can't block the next ones |
+| `-AllowStartIfOnBatteries` | Also runs on a laptop that's not plugged in |
+
+**Uninstall:** `Unregister-ScheduledTask -TaskName JobPing -Confirm:$false`
+
+---
+
+## 14. Config files
 
 | File | What it holds | Notes |
 |---|---|---|
@@ -513,7 +597,7 @@ notifier could be added later as another class, with nothing else changing.
 
 ---
 
-## 13. Tests
+## 15. Tests
 
 Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
@@ -525,6 +609,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |
+| `tests/test_main.py` | **Whole runs** with fake sites, a real in-memory database and a fake notifier: first-run summary, one email per new relevant job, no email when nothing is new, one broken company doesn't stop the others, exactly one health email per problem (failures and drop to zero), a failed email is retried on the next run |
 | `tests/fixtures/workday_intel_page.json` | A **saved real answer** from Intel's site, used by the tests |
 
 ### Special things to know
@@ -539,7 +624,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
 ---
 
-## 14. Glossary of Python ideas
+## 16. Glossary of Python ideas
 
 | Idea | One-line explanation | Used in |
 |---|---|---|
@@ -578,3 +663,12 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | **`if __name__ == "__main__":`** | Code that runs only when the file is run directly | notifier |
 | **Separation of concerns** | Each part has one job (e.g. writing text vs. sending it) | messages, notifier |
 | **Timezones (`ZoneInfo`)** | Convert UTC to local time correctly, including summer time | messages |
+| **`match` / `case`** | Choose what to do by value; a clean alternative to long `if/elif` | main |
+| **Generator expression + `next()`** | Find the first matching item without building a whole list | main |
+| **Dict comprehension** | `{k: v for ... in ...}`, a short way to build a dictionary | registry |
+| **`@property`** | A value that's read like a field but calculated each time | main |
+| **Logging / log rotation** | Timestamped log lines in a file; old logs deleted automatically | main |
+| **Exit code** | The number a program returns when it ends (0 = success) | main |
+| **`python -m package` / `__main__.py`** | Run a package as a program | `__main__.py` |
+| **`argparse`** | Read command-line options like `--no-jitter` | main |
+| **Scheduled task** | The OS starts a program on a timer | install_task.ps1 |

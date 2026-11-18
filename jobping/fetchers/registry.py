@@ -14,6 +14,13 @@ PLATFORMS: dict[str, type[Fetcher]] = {
 }
 
 
+def company_names(path: str | Path) -> dict[str, str]:
+    """key → display name for emails, e.g. {"nvidia": "NVIDIA"}."""
+    with open(path, encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    return {entry["key"]: entry.get("name", entry["key"]) for entry in config["companies"]}
+
+
 def load_fetchers(path: str | Path, client: httpx.Client) -> list[Fetcher]:
     """Read the company list and create one fetcher per company."""
     with open(path, encoding="utf-8") as f:
