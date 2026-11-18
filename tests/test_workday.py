@@ -171,9 +171,20 @@ def test_real_company_config_loads():
     assert len(keys) == len(set(keys)), "company keys must be unique (they're stored in the database)"
 
 
-def test_unknown_platform_is_rejected(tmp_path):
+def test_bad_config_entries_fail_only_their_own_company(tmp_path):
+    # Found on 2026-11-18: one unknown platform crashed the run for ALL companies.
     config = tmp_path / "companies.yaml"
-    config.write_text("companies:\n  - key: acme\n    platform: nosuchthing\n")
+    config.write_text(
+        "companies:\n"
+        "  - {key: typo, platform: workdy}\n"                              # unknown platform
+        "  - {key: missing, platform: workday, tenant: t, site: s}\n"      # no host
+        "  - {key: good, platform: greenhouse, board: good}\n"
+    )
 
-    with pytest.raises(ValueError, match="nosuchthing"):
-        load_fetchers(config, httpx.Client())
+    fetchers = {f.company: f for f in load_fetchers(config, httpx.Client())}
+
+    assert set(fetchers) == {"typo", "missing", "good"}        # nothing stops loading
+    with pytest.raises(FetchError, match="unknown platform 'workdy'"):
+        fetchers["typo"].fetch()
+    with pytest.raises(FetchError, match="host"):
+        fetchers["missing"].fetch()

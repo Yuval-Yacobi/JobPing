@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import yaml
 
-from jobping.fetchers.base import Fetcher
+from jobping.fetchers.base import Fetcher, FetchError
 from jobping.fetchers.eightfold import EightfoldFetcher
 from jobping.fetchers.greenhouse import GreenhouseFetcher
 from jobping.fetchers.lever import LeverFetcher
@@ -18,6 +18,21 @@ PLATFORMS: dict[str, type[Fetcher]] = {
     "eightfold": EightfoldFetcher,
     "lever": LeverFetcher,
 }
+
+
+class MisconfiguredFetcher(Fetcher):
+    """Stands in for a company whose config entry is wrong (e.g. a typo in the platform).
+
+    Every fetch fails, so the problem is recorded like any broken site, and emailed
+    after 3 runs (FR-8), instead of crashing the run for ALL companies (NFR-4).
+    """
+
+    def __init__(self, company: str, problem: str) -> None:
+        super().__init__(company)
+        self.problem = problem
+
+    def fetch(self):
+        raise FetchError(f"{self.company}: bad entry in companies.yaml: {self.problem}")
 
 
 def company_names(path: str | Path) -> dict[str, str]:
@@ -43,6 +58,10 @@ def load_fetchers(path: str | Path, client: httpx.Client) -> list[Fetcher]:
 
         fetcher_class = PLATFORMS.get(platform)
         if fetcher_class is None:
-            raise ValueError(f"company '{key}': unknown platform '{platform}'")
-        fetchers.append(fetcher_class(key, client, **settings))
+            fetchers.append(MisconfiguredFetcher(key, f"unknown platform '{platform}'"))
+            continue
+        try:
+            fetchers.append(fetcher_class(key, client, **settings))
+        except (TypeError, ValueError) as error:   # missing / unknown / bad settings
+            fetchers.append(MisconfiguredFetcher(key, str(error)))
     return fetchers

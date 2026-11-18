@@ -481,7 +481,8 @@ needs no code (NFR-5).
 | Function | What it does |
 |---|---|
 | `company_names(path)` | Returns `{key: display name}`, e.g. `{"nvidia": "NVIDIA"}`, for email subjects. Built with a **dict comprehension**. |
-| `load_fetchers(path, client)` | Reads the YAML. For each company: takes out `key`, `platform`, `name` and `enabled` (skips the company if `enabled: false`), finds the class for the platform in `PLATFORMS`, and creates the fetcher with the remaining settings. An unknown platform → `ValueError` (fail fast). |
+| `load_fetchers(path, client)` | Reads the YAML. For each company: takes out `key`, `platform`, `name` and `enabled` (skips the company if `enabled: false`), finds the class for the platform in `PLATFORMS`, and creates the fetcher with the remaining settings. A **bad entry** (unknown platform, missing or wrong setting) becomes a `MisconfiguredFetcher` for that company only. |
+| `MisconfiguredFetcher` | A stand-in for a company with a bad config entry. Its `fetch()` always raises `FetchError("bad entry in companies.yaml: ...")`, so the problem is **recorded like a broken site** (a failed run, then a "PROBLEM" email after 3) while **all other companies keep running** (NFR-4). |
 
 ### Data structures
 
@@ -496,6 +497,8 @@ needs no code (NFR-5).
 - **`**settings`:** unpacks a dict into named arguments: `{"host": "x"}` becomes `host="x"`. One line can create any fetcher, whatever its settings.
 - **`dict.pop(key)`:** removes a key and returns its value. `pop("name", None)` returns `None` instead of an error when the key is missing.
 - **`type[Fetcher]`:** a type hint meaning "a class that is Fetcher or a child of it."
+- **Why not just crash on a bad entry? (a real bug, 2026-11-18):** the first version raised `ValueError` for an unknown platform. A scheduled run that had loaded the code *before* the Lever adapter existed then read a config that already mentioned Lever, and **the whole run crashed for all 17 companies**. Lesson: in a long-running service, one bad item should fail **alone**, visibly, and not take everything down. This is the **null object / placeholder** idea: an object that fits the normal interface but represents "something is wrong here."
+- **`except (TypeError, ValueError)`:** a missing required setting (e.g. no `host`) raises `TypeError` when the class is created; a bad value (e.g. an unknown Lever region) raises `ValueError`.
 
 ---
 
