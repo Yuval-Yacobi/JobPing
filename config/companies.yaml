@@ -204,6 +204,18 @@ companies:
   - {key: salt-security, name: Salt Security, platform: greenhouse, board: saltsecurity}
   - {key: zscaler, name: Zscaler, platform: greenhouse, board: zscaler}
 
+  # --- Startups batch, 2026-11-18 (research pass 5, companies-phase2.md).
+  - {key: apiiro, name: Apiiro, platform: greenhouse, board: apiiro}
+  - {key: cymulate, name: Cymulate, platform: greenhouse, board: cymulate}
+  - {key: token-security, name: Token Security, platform: greenhouse, board: tokensecurity}
+  - {key: safebreach, name: SafeBreach, platform: greenhouse, board: safebreach}
+  - {key: duda, name: Duda, platform: greenhouse, board: duda}
+  - {key: obligo, name: Obligo, platform: greenhouse, board: obligo}
+  - {key: eleos-health, name: Eleos Health, platform: greenhouse, board: eleoshealth}
+  - {key: nanit, name: Nanit, platform: greenhouse, board: nanit}
+  - {key: honeybook, name: HoneyBook, platform: ashby, board: honeybook}
+  - {key: cloudinary, name: Cloudinary, platform: lever, site: cloudinary, region: global}
+
   # Ashby
   - {key: lemonade, name: Lemonade, platform: ashby, board: lemonade}
   - {key: moon-active, name: Moon Active, platform: ashby, board: moonactive}

@@ -2,8 +2,8 @@
 
 **Get an email within ~20 minutes when a tech company in Israel posts a student job in your field.**
 
-JobPing watches the careers sites of **49 tech companies** hiring in Israel, from Intel,
-NVIDIA and Mobileye to Wiz, Monday.com and Cato Networks. Every 20 minutes it checks for
+JobPing watches the careers sites of **59 tech companies** hiring in Israel, from Intel,
+NVIDIA and Mobileye to Wiz, Monday.com, Cato Networks and startups like Apiiro and Cymulate. Every 20 minutes it checks for
 new postings, keeps only **student / intern** jobs in **software, hardware, data, algorithms,
 verification...**, and emails each new match with a direct link. Student positions fill fast,
 and applying early matters.
@@ -53,10 +53,10 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
 
 | Platform | API | Companies |
 |---|---|---|
-| **Greenhouse** | official public API | 33: Wiz, AppsFlyer, Payoneer, JFrog, Riskified, Taboola, NICE, Playtika, Lightricks, Teads, Cato Networks, Similarweb, SentinelOne, Gong, Navan, Via, ... |
+| **Greenhouse** | official public API | 41: Wiz, AppsFlyer, Payoneer, JFrog, Riskified, Taboola, NICE, Playtika, Lightricks, Teads, Cato Networks, Similarweb, SentinelOne, Gong, Navan, Via, Apiiro, Cymulate, Eleos Health, ... |
 | **Workday** | the careers site's JSON API | 9: Intel, NVIDIA, Salesforce, Marvell, Applied Materials, KLA, Cadence, Palo Alto Networks (+CyberArk), Philips |
-| **Ashby** | official public API | 5: Monday.com, Lemonade, Moon Active, Snowflake, Redis |
-| **Lever** (global + EU) | official public API | 1: Mobileye |
+| **Ashby** | official public API | 6: Monday.com, Lemonade, Moon Active, HoneyBook, Snowflake, Redis |
+| **Lever** (global + EU) | official public API | 2: Mobileye, Cloudinary |
 | **Eightfold** | the careers site's JSON API | 1: Amdocs (Microsoft, Qualcomm configured but disabled: they block automated clients) |
 
 How each company's platform was identified is documented in

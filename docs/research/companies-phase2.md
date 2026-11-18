@@ -98,6 +98,30 @@ Alto**. Workday seems to rate-limit per client **across all its customers** (sha
 infrastructure), so a burst of research requests "used up" JobPing's allowance. In future:
 space out research requests to Workday, and don't run research right before a scheduled run.
 
+## Pass 5: Israeli startups (2026-11-18)
+
+Tried ~110 board names of Israeli startups (cyber, AI/dev tools, fintech, health, mobility)
+against Greenhouse, Lever and Ashby, slowly (~1 request/second, no Workday), finishing
+before a scheduled run. **10 added:**
+
+| Company | Platform | Jobs in Israel |
+|---|---|---|
+| Eleos Health | Greenhouse `eleoshealth` | 9 |
+| Cloudinary | Lever (global) `cloudinary`, confirmed by job descriptions | 5 |
+| Apiiro | Greenhouse | 4 |
+| HoneyBook | Ashby | 4 |
+| Cymulate | Greenhouse | 3 |
+| Duda, Nanit | Greenhouse | 2 each |
+| Token Security, SafeBreach, Obligo | Greenhouse | 1 each |
+
+Skipped: Sentra (Ashby, 0 in Israel), Lightrun (empty board).
+
+**Finding: most Israeli startups are NOT on Greenhouse/Lever/Ashby.** About 100 of the
+110 names had no board on any of them. Together with Fiverr and SolarEdge (pass 3), this
+points to **Comeet**, an Israeli hiring platform, as the most common one among Israeli
+startups. A Comeet adapter is the biggest remaining opportunity. Its API needs each
+company's Comeet ID and public token, which have to be found per company.
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").
