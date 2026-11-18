@@ -9,11 +9,10 @@ Research: docs/research/companies-phase2.md.
 
 import time
 from collections.abc import Callable
-from datetime import datetime, timezone
 
 import httpx
 
-from jobping.fetchers.base import Fetcher, FetchError
+from jobping.fetchers.base import Fetcher, FetchError, parse_iso_time, required
 from jobping.fetchers.client import request_with_retry
 from jobping.locations import is_in_israel
 from jobping.models import JobPosting
@@ -46,41 +45,24 @@ class GreenhouseFetcher(Fetcher):
         if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
             raise FetchError(f"{self.company}: unexpected response (no 'jobs' list)")
 
-        jobs: dict[str, JobPosting] = {}
-        for posting in data["jobs"]:
-            location = (posting.get("location") or {}).get("name", "")
-            if is_in_israel(location):
-                job = self._to_job(posting, location)
-                jobs[job.external_id] = job
-        return list(jobs.values())
+        israeli = [p for p in data["jobs"] if is_in_israel(_location(p))]
+        return self.convert_all(israeli, self._to_job)
 
-    def _to_job(self, posting: dict, location: str) -> JobPosting:
+    def _to_job(self, posting: dict) -> JobPosting:
         """Convert one Greenhouse job into our shared JobPosting format."""
-        try:
-            external_id = str(posting["id"])
-            title = posting["title"]
-            url = posting["absolute_url"]
-        except KeyError as error:
-            raise FetchError(f"{self.company}: job is missing field {error}") from error
-
+        job_id, title, url = required(posting, "id", "title", "absolute_url")
         return JobPosting(
             company=self.company,
-            external_id=external_id,
+            external_id=str(job_id),
             title=title,
-            location=location,
+            location=_location(posting),
             url=url,
-            posted_at=_parse_time(posting.get("first_published")),
+            posted_at=parse_iso_time(posting.get("first_published")),
         )
 
 
-def _parse_time(text: str | None) -> datetime | None:
-    """'2026-11-06T10:52:02-05:00' → datetime in UTC. Missing or unreadable → None."""
-    if not text:
-        return None
-    try:
-        moment = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    if moment.tzinfo is None:   # no timezone given: can't know the real time
-        return None
-    return moment.astimezone(timezone.utc)
+def _location(posting) -> str:
+    """The job's location name, or "" if it's missing (never crashes)."""
+    if not isinstance(posting, dict):
+        return ""
+    return (posting.get("location") or {}).get("name") or ""

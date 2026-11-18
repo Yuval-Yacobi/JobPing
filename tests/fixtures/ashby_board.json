@@ -1,0 +1,44 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "7dfc9f36-1eab-42aa-b9c8-56e1d7b7bbb6",
+      "title": "Equity manager",
+      "department": "Accounting",
+      "location": "Tel Aviv",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-28T13:49:32.512+00:00",
+      "isListed": true,
+      "address": {"postalAddress": {"addressLocality": "Tel Aviv", "addressCountry": "Israel"}},
+      "jobUrl": "https://jobs.ashbyhq.com/monday.com/7dfc9f36-1eab-42aa-b9c8-56e1d7b7bbb6"
+    },
+    {
+      "id": "11111111-0000-0000-0000-000000000001",
+      "title": "Account Executive",
+      "location": "New York",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-20T10:00:00+00:00",
+      "isListed": true,
+      "address": {"postalAddress": {"addressCountry": "United States"}},
+      "jobUrl": "https://jobs.ashbyhq.com/monday.com/11111111-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "11111111-0000-0000-0000-000000000002",
+      "title": "Software Engineering Student",
+      "location": "London",
+      "secondaryLocations": [{"location": "Tel Aviv"}],
+      "publishedAt": "2026-11-01T08:00:00+02:00",
+      "isListed": true,
+      "address": {"postalAddress": {"addressCountry": "UK"}},
+      "jobUrl": "https://jobs.ashbyhq.com/monday.com/11111111-0000-0000-0000-000000000002"
+    },
+    {
+      "id": "11111111-0000-0000-0000-000000000003",
+      "title": "Hidden Job",
+      "location": "Tel Aviv",
+      "isListed": false,
+      "address": {"postalAddress": {"addressCountry": "Israel"}},
+      "jobUrl": "https://jobs.ashbyhq.com/monday.com/11111111-0000-0000-0000-000000000003"
+    }
+  ]
+}

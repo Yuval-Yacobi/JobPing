@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from jobping.fetchers.base import Fetcher, FetchError
+from jobping.fetchers.base import Fetcher, FetchError, required
 from jobping.fetchers.client import request_with_retry
 from jobping.locations import is_in_israel
 from jobping.models import JobPosting
@@ -54,21 +54,13 @@ class LeverFetcher(Fetcher):
         if not isinstance(postings, list):
             raise FetchError(f"{self.company}: unexpected response (not a list of postings)")
 
-        jobs: dict[str, JobPosting] = {}
-        for posting in postings:
-            if _in_israel(posting):
-                job = self._to_job(posting)
-                jobs[job.external_id] = job
-        return list(jobs.values())
+        israeli = [p for p in postings if _in_israel(p)]
+        return self.convert_all(israeli, self._to_job)
 
     def _to_job(self, posting: dict) -> JobPosting:
         """Convert one Lever posting into our shared JobPosting format."""
-        try:
-            external_id = posting["id"]          # a UUID, e.g. "d85072cf-3d47-..."
-            title = posting["text"]
-            url = posting["hostedUrl"]
-        except KeyError as error:
-            raise FetchError(f"{self.company}: posting is missing field {error}") from error
+        # external_id is a UUID, e.g. "d85072cf-3d47-..."
+        external_id, title, url = required(posting, "id", "text", "hostedUrl")
 
         created_ms = posting.get("createdAt")    # milliseconds since 1970
         return JobPosting(
@@ -83,6 +75,8 @@ class LeverFetcher(Fetcher):
 
 def _in_israel(posting: dict) -> bool:
     """Lever gives a country code ("IL"); fall back to the location names."""
+    if not isinstance(posting, dict):
+        return False
     if posting.get("country") == "IL":
         return True
     categories = posting.get("categories") or {}

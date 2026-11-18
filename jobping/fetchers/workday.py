@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import httpx
 
-from jobping.fetchers.base import Fetcher, FetchError
+from jobping.fetchers.base import Fetcher, FetchError, required
 from jobping.fetchers.client import request_with_retry
 from jobping.models import JobPosting
 
@@ -39,30 +39,28 @@ class WorkdayFetcher(Fetcher):
         self._job_base_url = f"https://{host}/{site}"
 
     def fetch(self) -> list[JobPosting]:
-        jobs: dict[str, JobPosting] = {}   # keyed by job ID, so no duplicates
+        postings: list = []   # raw postings from all pages
         offset = 0
         total = None
 
         while True:
             data = self._fetch_page(offset)
-            postings = data["jobPostings"]
+            page = data["jobPostings"]
 
             # Workday quirk: the real "total" is only sent on the FIRST page.
             if total is None:
                 total = data.get("total", 0)
-
-            for posting in postings:
-                job = self._to_job(posting)
-                jobs[job.external_id] = job
+            postings.extend(page)
 
             offset += self._page_size
-            if not postings or offset >= total:
+            if not page or offset >= total:
                 break
             if offset >= MAX_JOBS:
                 raise FetchError(f"{self.company}: more than {MAX_JOBS} jobs, stopping")
             self._sleep(PAGE_DELAY)
 
-        return list(jobs.values())
+        # Converts all, skips a few unreadable ones, removes duplicates (base.py).
+        return self.convert_all(postings, self._to_job)
 
     def _fetch_page(self, offset: int) -> dict:
         body = {
@@ -86,11 +84,8 @@ class WorkdayFetcher(Fetcher):
 
     def _to_job(self, posting: dict) -> JobPosting:
         """Convert one Workday posting into our shared JobPosting format."""
-        try:
-            title = posting["title"]
-            path = posting["externalPath"]   # e.g. "/job/Israel-Haifa/Software-Student_JR0281401"
-        except KeyError as error:
-            raise FetchError(f"{self.company}: posting is missing field {error}") from error
+        # e.g. path = "/job/Israel-Haifa/Software-Student_JR0281401"
+        title, path = required(posting, "title", "externalPath")
 
         # The job ID is in bulletFields; if missing, it's also the end of the path.
         bullets = posting.get("bulletFields")

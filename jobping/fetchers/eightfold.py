@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from jobping.fetchers.base import Fetcher, FetchError
+from jobping.fetchers.base import Fetcher, FetchError, required
 from jobping.fetchers.client import request_with_retry
 from jobping.locations import is_in_israel
 from jobping.models import JobPosting
@@ -39,7 +39,7 @@ class EightfoldFetcher(Fetcher):
         self._sleep = sleep
 
     def fetch(self) -> list[JobPosting]:
-        jobs: dict[str, JobPosting] = {}   # keyed by job ID, so no duplicates
+        israeli: list = []   # raw positions from all pages, in Israel
         start = 0
         total = None
 
@@ -49,11 +49,8 @@ class EightfoldFetcher(Fetcher):
             if total is None:
                 total = data.get("count") or 0
 
-            for position in positions:
-                # Double-check the site's own location filter, which is a free-text search.
-                if _in_israel(position):
-                    job = self._to_job(position)
-                    jobs[job.external_id] = job
+            # Double-check the site's own location filter, which is a free-text search.
+            israeli.extend(p for p in positions if _in_israel(p))
 
             start += len(positions)
             if not positions or start >= total:
@@ -62,7 +59,7 @@ class EightfoldFetcher(Fetcher):
                 raise FetchError(f"{self.company}: more than {MAX_JOBS} jobs, stopping")
             self._sleep(PAGE_DELAY)
 
-        return list(jobs.values())
+        return self.convert_all(israeli, self._to_job)
 
     def _fetch_page(self, start: int) -> dict:
         params = {"domain": self._domain, "query": "", "location": self._location, "start": start}
@@ -86,11 +83,8 @@ class EightfoldFetcher(Fetcher):
 
     def _to_job(self, position: dict) -> JobPosting:
         """Convert one Eightfold position into our shared JobPosting format."""
-        try:
-            title = position["name"]
-            path = position["positionUrl"]          # e.g. "/careers/job/563431015237409"
-        except KeyError as error:
-            raise FetchError(f"{self.company}: position is missing field {error}") from error
+        # e.g. path = "/careers/job/563431015237409"
+        title, path = required(position, "name", "positionUrl")
 
         # Prefer the company's own job ID (shown to candidates); fall back to Eightfold's.
         external_id = str(position.get("atsJobId") or position.get("displayJobId") or position["id"])
@@ -108,6 +102,8 @@ class EightfoldFetcher(Fetcher):
 
 def _in_israel(position: dict) -> bool:
     """True if the position is in Israel: country code "IL", or an Israeli place name."""
+    if not isinstance(position, dict):
+        return False
     standardized = position.get("standardizedLocations") or []
     if any(s == "IL" or s.endswith(", IL") for s in standardized):
         return True

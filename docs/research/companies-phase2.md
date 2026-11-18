@@ -59,6 +59,19 @@ The Israel filter IDs (facets) still need to be looked up per company, as was do
 | Company | What the user sent | Finding | Status |
 |---|---|---|---|
 | Mobileye | `careers.mobileye.com/jobs` + one job link (`.../jobs/<name>/<uuid>`) | The custom site's HTML links to `jobs.eu.lever.co/mobileye/...`: **Lever, EU region**. The job's UUID matches a Lever posting ID. 173 jobs, **146 in Israel** (`country: "IL"`). | ✅ Added (Lever adapter) |
+| Monday.com | `monday.com/careers/<uuid>` | Page links to `jobs.ashbyhq.com/monday.com`: **Ashby**. 132 jobs, **56 in Israel** (`addressCountry: "Israel"`). | ✅ Added (Ashby adapter) |
+| Playtika | job link `playtika.com/position/?gh_jid=5033637101` | `gh_jid` = Greenhouse job ID; the page embeds board `playtikaltd` ("Playtika Ltd"). 10 jobs, 8 in Israel. | ✅ Added (config only) |
+| Lightricks | `ltx.io/careers` (Lightricks → LTX) | The page's JavaScript: `var API = "https://boards-api.greenhouse.io/v1/boards/" + BOARD`, `BOARD = "ltx"`. 8 jobs, 6 in Israel. | ✅ Added (config only) |
+| Teads (Outbrain) | job link `job-boards.eu.greenhouse.io/teads1/...` | Greenhouse EU board `teads1`, served by the **normal** API (`boards-api.eu.greenhouse.io` does not exist). 47 jobs, 2 in Israel. | ✅ Added (config only) |
+| Fiverr | job link `fiverr.com/jobs/NTQuRDZG` | `NTQuRDZG` is base64 for `54.D6F`, a **Comeet** position ID. fiverr.com blocks bots (403). Needs the company's Comeet ID + token. | ⏳ DevTools check |
+| SolarEdge | `...open-positions?position=comeet-A737B` | **Comeet**; the ID isn't in the page HTML (loaded by JavaScript). | ⏳ DevTools check |
+| Wix | `careers.wix.com/position/oracle-<uuid>-T…` | Custom site; IDs start with `oracle-` (Oracle recruiting behind it?). | ⏳ DevTools check |
+| Tower | `careers.towersemi.com/job-description/?job_id=9794` | Custom site, no platform fingerprint. | ⏳ DevTools check |
+| Elbit | `elbitsystemscareer.com/job/?jid=21226` (has a students category) | Custom site, no platform fingerprint. | ⏳ DevTools check |
+| SanDisk | `avature.sandisk.com/Careers` | **Avature**. | Later |
+| Check Point | `careers.checkpoint.com/jobs/1053762/...` | 403 to automated requests. | 🚫 Blocked |
+| Rafael | `career.rafael.co.il/job/12614/` | Bot protection (HTTP 247). | 🚫 Blocked |
+| IAI | `jobs.iai.co.il/job/76044732/` | Doesn't answer automated requests (timeout). | 🚫 Blocked |
 
 Side finding: Mobileye's page also links to **Mentee Robotics** jobs on **Comeet** (`comeet.com/jobs/mentee_robotics/...`).
 

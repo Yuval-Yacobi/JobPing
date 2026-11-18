@@ -143,6 +143,29 @@ companies:
     platform: greenhouse
     board: nice
 
+  # Found through the user's browser checks (companies-phase2.md):
+  - key: playtika
+    name: Playtika
+    platform: greenhouse
+    board: playtikaltd       # from the job link's "?gh_jid=" + the page's embed code
+
+  - key: lightricks
+    name: Lightricks (LTX)
+    platform: greenhouse
+    board: ltx               # the careers page's own JavaScript: BOARD = "ltx"
+
+  - key: teads
+    name: Teads (Outbrain)
+    platform: greenhouse
+    board: teads1            # job link on job-boards.eu.greenhouse.io; the normal API serves it
+
+  # --- Ashby: official public API. "board" = the company's Ashby board name.
+
+  - key: monday
+    name: Monday.com
+    platform: ashby
+    board: monday.com        # found in monday.com/careers (links to jobs.ashbyhq.com/monday.com)
+
   # Broadcom (broadcom.wd1 / broadcom / External_Career) is on Workday too, but had
   # NO jobs in Israel on 2026-11-18, so there is no Israel filter to use yet.
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import yaml
 
+from jobping.fetchers.ashby import AshbyFetcher
 from jobping.fetchers.base import Fetcher, FetchError
 from jobping.fetchers.eightfold import EightfoldFetcher
 from jobping.fetchers.greenhouse import GreenhouseFetcher
@@ -17,6 +18,7 @@ PLATFORMS: dict[str, type[Fetcher]] = {
     "greenhouse": GreenhouseFetcher,
     "eightfold": EightfoldFetcher,
     "lever": LeverFetcher,
+    "ashby": AshbyFetcher,
 }
 
 

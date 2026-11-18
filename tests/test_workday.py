@@ -152,6 +152,25 @@ def test_changed_api_fails_loudly():
         fetcher.fetch()
 
 
+def test_one_unreadable_posting_is_skipped_not_fatal():
+    # Real case (2026-11-18): NVIDIA sent ONE posting with only an ID, which used
+    # to make all 389 NVIDIA jobs fail.
+    half_empty = {"bulletFields": ["JR2028826"]}
+    page = [posting("JR1"), half_empty, posting("JR2"), posting("JR3")]
+    fetcher = make_fetcher(lambda r: httpx.Response(200, json={"total": 4, "jobPostings": page}))
+
+    assert sorted(j.external_id for j in fetcher.fetch()) == ["JR1", "JR2", "JR3"]
+
+
+def test_mostly_unreadable_postings_fail_loudly():
+    # If most postings can't be read, the site's format probably changed (FR-8).
+    page = [{"bulletFields": ["A"]}, {"bulletFields": ["B"]}, posting("JR1")]
+    fetcher = make_fetcher(lambda r: httpx.Response(200, json={"total": 3, "jobPostings": page}))
+
+    with pytest.raises(FetchError, match="2 of 3 postings unreadable"):
+        fetcher.fetch()
+
+
 def test_posting_missing_title_fails_loudly():
     bad = posting("JR1")
     del bad["title"]

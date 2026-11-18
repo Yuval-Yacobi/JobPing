@@ -17,6 +17,7 @@ structures it uses (and why), and the special Python ideas you need to know.
    - 6c. [`jobping/locations.py`](#6c-jobpinglocationspy) — "is this location in Israel?"
    - 6d. [`jobping/fetchers/eightfold.py`](#6d-jobpingfetcherseightfoldpy) — the Eightfold adapter
    - 6e. [`jobping/fetchers/lever.py`](#6e-jobpingfetchersleverpy) — the Lever adapter
+   - 6f. [`jobping/fetchers/ashby.py`](#6f-jobpingfetchersashbypy) — the Ashby adapter
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -178,6 +179,9 @@ fetchers behind one common shape.
 
 | Name | What it is / does |
 |---|---|
+| `Fetcher.convert_all(postings, convert)` | **Shared by all adapters.** Converts a site's raw postings with the adapter's `convert` function. A **few** unreadable postings are **skipped and logged**. If **more than half** are unreadable (`MAX_BAD_SHARE = 0.5`), the format probably changed, so it **fails loudly**. Also removes duplicates (by ID). |
+| `required(posting, *fields)` | Reads required fields from a raw posting, or raises `FetchError` naming the first missing one. Also refuses something that isn't a dict at all. |
+| `parse_iso_time(text)` | `'2026-11-06T10:52:02-05:00'` → UTC datetime; missing, unreadable or no timezone → `None`. Shared by Greenhouse and Ashby. |
 | `FetchError` | Our own exception type: "this site failed or returned data we don't understand." Later, the main program catches it per company, so **one broken company never stops the others** (NFR-4). |
 | `Fetcher` | The abstract base class for all platform adapters. |
 | `Fetcher.__init__(company)` | Stores the company key (`self.company`). |
@@ -187,6 +191,8 @@ fetchers behind one common shape.
 - **Abstract class (`ABC`):** a class that is only a template. You can't create a `Fetcher()` directly, only a concrete child such as `WorkdayFetcher`.
 - **`@abstractmethod`:** a method every child **must** write. If a child forgets `fetch()`, Python refuses to create it. This catches mistakes early.
 - **Custom exception:** `class FetchError(Exception)` creates a new error type, so code can catch **exactly** site failures and not unrelated bugs.
+- **"Strict about structure, tolerant about records" (a real bug, 2026-11-18):** NVIDIA once sent **one** job with only an ID (`{"bulletFields": ["JR2028826"]}`). The first version raised an error for any bad posting, so **all 389 NVIDIA jobs failed** on every run. `convert_all` now skips a few bad records but still fails if most are bad, which is the sign of a real format change. Putting this rule in the **base class** means all adapters behave the same, and it's tested once.
+- **`*fields` (in `required`):** collects any number of arguments into a tuple: `required(p, "id", "title")`.
 - **Why it matters (interview):** the rest of JobPing calls `fetcher.fetch()` without knowing the platform. Adding a platform never changes the code that uses fetchers. This is the *open/closed principle*: open for extension, closed for modification.
 
 ---
@@ -266,7 +272,7 @@ every Workday company; only the config differs.
 | Function | What it does |
 |---|---|
 | `__init__(company, client, *, host, tenant, site, facets, page_size, sleep)` | Stores the settings and builds the two addresses: the API URL (`https://{host}/wday/cxs/{tenant}/{site}/jobs`) and the base URL for job links. |
-| `fetch()` | The main loop: reads page after page until a page is empty or the total is reached. Takes `total` from **page 1 only** (a Workday quirk). Stores jobs by ID to avoid duplicates. Pauses between pages. Stops with an error above 2,000 jobs. |
+| `fetch()` | The main loop: reads page after page until a page is empty or the total is reached. Takes `total` from **page 1 only** (a Workday quirk). Pauses between pages. Stops with an error above 2,000 jobs. Then converts **all** collected postings at once with `convert_all` (skips a few bad ones, removes duplicates). |
 | `_fetch_page(offset)` | Sends one request (with our filters, page size and starting point). Checks the answer is JSON and contains a `jobPostings` list; otherwise raises `FetchError` (**fail loudly**). |
 | `_to_job(posting)` | Translates one Workday job into a `JobPosting`. Takes the ID from `bulletFields[0]`, or from the end of `externalPath` if that's missing. Raises `FetchError` if `title` or `externalPath` is missing. |
 
@@ -317,9 +323,9 @@ posting date** (`first_published`).
 | Function | What it does |
 |---|---|
 | `__init__(company, client, *, board, sleep)` | Builds the API address from the company's **board token** (e.g. `wizinc`). |
-| `fetch()` | One GET request. Checks the answer has a `jobs` list (otherwise **fail loudly**). Keeps only Israeli locations. Stores jobs by ID (no duplicates). |
-| `_to_job(posting, location)` | Translates one Greenhouse job into a `JobPosting`. A missing `id`, `title` or `absolute_url` → `FetchError`. |
-| `_parse_time(text)` | `'2026-11-06T10:52:02-05:00'` → a UTC datetime. Missing, unreadable or without a timezone → `None` (better no date than a wrong one). |
+| `fetch()` | One GET request. Checks the answer has a `jobs` list (otherwise **fail loudly**). Keeps only Israeli locations, then `convert_all`. |
+| `_to_job(posting)` | Translates one Greenhouse job into a `JobPosting`. A missing `id`, `title` or `absolute_url` → `FetchError` (via `required`). The date is read by the shared `parse_iso_time` (better no date than a wrong one). |
+| `_location(posting)` | The job's location name, or `""`. Never crashes, even if `location` is missing or `null`. |
 
 ### Translation table (Greenhouse → JobPosting)
 
@@ -469,6 +475,41 @@ job ID in the user's link (a UUID) matched a Lever posting ID.
 
 ---
 
+## 6f. `jobping/fetchers/ashby.py`
+
+### General summary
+The adapter for companies on **Ashby** (Monday.com today). It uses Ashby's **official
+public job-board API**. One request returns **all** jobs. Each job has a **postal
+address with a country** (`"Israel"`), which makes filtering exact, plus location
+names as a fallback. Jobs the company hid (`isListed: false`) are skipped.
+
+**How Monday.com was found:** its careers page links to `jobs.ashbyhq.com/monday.com`.
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `__init__(company, client, *, board, sleep)` | Builds the API address from the board name (e.g. `monday.com`). |
+| `fetch()` | One GET request. Checks the answer has a `jobs` list (otherwise fail loudly). Keeps **listed** Israeli jobs, then `convert_all`. |
+| `_to_job(job)` | Translates one Ashby job. Requires `id`, `title`, `jobUrl`. Date from `publishedAt` via `parse_iso_time`. |
+| `_in_israel(job)` | `True` if the postal address country is Israel, or the main or any secondary location is an Israeli place. |
+
+### Translation table (Ashby → JobPosting)
+
+| Ashby field | JobPosting field |
+|---|---|
+| `id` (a UUID) | `external_id` |
+| `title` | `title` |
+| `location` | `location` |
+| `jobUrl` | `url` |
+| `publishedAt` (ISO, converted to UTC) | `posted_at` |
+
+### Special things to know
+- **The 5th adapter looks almost the same as the 2nd (Greenhouse).** That's the point of the shared base class: each adapter only describes what is *different* about its platform (address, field names, how to find Israel). Paging, retries, skipping bad records and duplicates are shared.
+- **Nested optional data:** `(job.get("address") or {}).get("postalAddress") or {}` walks two levels down safely, even if a level is missing or `null`.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -488,7 +529,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -781,13 +822,15 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 |---|---|
 | `tests/test_models.py` | `JobPosting`: date is optional, a date must have a timezone, the object can't be changed |
 | `tests/test_relevance.py` | ~30 titles (many real ones from our research) that must pass or be rejected, using the real `relevance.yaml` |
-| `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, loading the real company config |
+| `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, **one half-empty posting is skipped (the real NVIDIA case) but mostly-bad pages fail**, loading the real company config, bad config entries fail only their own company |
 | `tests/test_greenhouse.py` | The Greenhouse fetcher with a fake site and a saved real-format answer: calls the right URL, keeps only Israeli jobs, converts fields, posting time to UTC, fails loudly. Plus 16 location examples: Israeli places pass; `Chicago, IL`, `Lodi, CA`, `Remote` don't |
 | `tests/fixtures/greenhouse_page.json` | A Greenhouse answer in the real format (one New York job, two Israeli jobs) |
 | `tests/test_eightfold.py` | The Eightfold fetcher: sends domain + Israel location, converts a real-format position (ID, URL, Unix time), drops a non-Israeli job the site let through, reads all pages, **error inside the body** fails loudly, `enabled: false` companies are skipped |
 | `tests/fixtures/eightfold_page.json` | An Eightfold answer in the real format (two Israeli positions, one in India) |
 | `tests/test_lever.py` | The Lever fetcher: the right regional API (EU / global), unknown region rejected, converts a real-format posting (UUID, milliseconds → UTC), keeps Israel by country code **or** any Israeli location, fails loudly |
 | `tests/fixtures/lever_postings.json` | A Lever answer in the real format (Jerusalem, Mumbai, and Munich + Petah Tikva) |
+| `tests/test_ashby.py` | The Ashby fetcher: right URL, keeps **listed Israeli** jobs (by country or secondary location), converts a real-format job, fails loudly |
+| `tests/fixtures/ashby_board.json` | An Ashby answer in the real format (Tel Aviv, New York, London + Tel Aviv, and a hidden job) |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |
