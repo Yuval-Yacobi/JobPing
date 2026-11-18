@@ -13,6 +13,8 @@ structures it uses (and why), and the special Python ideas you need to know.
 4. [`jobping/fetchers/base.py`](#4-jobpingfetchersbasepy) — the fetcher template
 5. [`jobping/fetchers/client.py`](#5-jobpingfetchersclientpy) — polite HTTP requests
 6. [`jobping/fetchers/workday.py`](#6-jobpingfetchersworkdaypy) — the Workday adapter
+   - 6b. [`jobping/fetchers/greenhouse.py`](#6b-jobpingfetchersgreenhousepy) — the Greenhouse adapter
+   - 6c. [`jobping/locations.py`](#6c-jobpinglocationspy) — "is this location in Israel?"
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -296,6 +298,82 @@ every Workday company; only the config differs.
 
 ---
 
+## 6b. `jobping/fetchers/greenhouse.py`
+
+### General summary
+The adapter for companies on **Greenhouse** (Wiz, AppsFlyer, Payoneer, JFrog,
+Riskified, Taboola, NICE). It uses Greenhouse's **official, documented public
+API**, made for exactly this. **One request returns all of a company's jobs**
+(no paging). Greenhouse has **no Israel filter**, so the adapter keeps only jobs
+whose location is in Israel (using `locations.py`).
+
+**Compared with Workday:** simpler (no paging, no facet IDs) and gives a **real
+posting date** (`first_published`).
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `__init__(company, client, *, board, sleep)` | Builds the API address from the company's **board token** (e.g. `wizinc`). |
+| `fetch()` | One GET request. Checks the answer has a `jobs` list (otherwise **fail loudly**). Keeps only Israeli locations. Stores jobs by ID (no duplicates). |
+| `_to_job(posting, location)` | Translates one Greenhouse job into a `JobPosting`. A missing `id`, `title` or `absolute_url` → `FetchError`. |
+| `_parse_time(text)` | `'2026-11-06T10:52:02-05:00'` → a UTC datetime. Missing, unreadable or without a timezone → `None` (better no date than a wrong one). |
+
+### Translation table (Greenhouse → JobPosting)
+
+| Greenhouse field | JobPosting field |
+|---|---|
+| `id` (a number → turned into text) | `external_id` |
+| `title` | `title` |
+| `location.name` | `location` |
+| `absolute_url` | `url` |
+| `first_published` (converted to UTC) | `posted_at` |
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **dict** `jobs` (ID → job) | `fetch()` | Same as Workday: no duplicates, O(1) insert. |
+| **str** `external_id = str(posting["id"])` | `_to_job` | Greenhouse IDs are numbers, but our database column and `JobPosting` use text for IDs, because other sites have IDs like `JR0281401`. One type for all sites. |
+
+### Special things to know
+- **Official API vs. undocumented API:** Workday's JSON API is what its own web page uses (undocumented, so it can change without notice). Greenhouse's is **published for developers**, which makes it the most stable and clearly allowed source.
+- **`datetime.fromisoformat`:** reads standard ISO dates, including the timezone (`-05:00`). `.astimezone(timezone.utc)` converts to UTC (data model D4).
+- **`(posting.get("location") or {}).get("name", "")`:** safe access. If `location` is missing **or `null`**, use an empty dict, so the code never crashes on `None.get(...)`.
+- **Board tokens must be verified:** the research found that the token `iai` belongs to a different company ("i.AI"). Confirm the board's company name before adding a company.
+
+---
+
+## 6c. `jobping/locations.py`
+
+### General summary
+Answers one question: **"is this location in Israel?"** It's needed for sites with
+no Israel filter of their own (Greenhouse now; Intel's daily full scan later).
+Companies write locations in many ways: `Tel Aviv`, `Herzliya`, `Israel - Raanana`,
+`Rehovot,ISR`...
+
+### Functions and constants
+
+| Name | What it is / does |
+|---|---|
+| `ISRAEL_PLACES` | A list of Israeli place names and spellings (`israel`, `isr`, `tel aviv`, `herzliya`, `petach tikva`, ...) |
+| `_PATTERN` | One compiled regex that finds any of them as a **whole word**, ignoring case. Built **once**, when the module loads. |
+| `is_in_israel(location)` | `True` if the location contains an Israeli place. Handles `None` or empty text safely. |
+
+### Data structures
+
+| Structure | Why |
+|---|---|
+| **list** of place names | Easy to read and extend: add a city = add a word. |
+| **compiled regex** | Checks all places in one pass, much faster than looping over 40 words for every job. |
+
+### Special things to know
+- **`IL` is deliberately not in the list:** `"Chicago, IL"` means Illinois! A test checks this.
+- **Whole words (`\b`):** `lod` (the city Lod) must not match `Lodi, CA`. Another test checks this.
+- **Same technique as `relevance.py`:** a list of words → one regex with word boundaries.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -314,7 +392,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": WorkdayFetcher}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": WorkdayFetcher, "greenhouse": GreenhouseFetcher}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -606,6 +684,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_models.py` | `JobPosting`: date is optional, a date must have a timezone, the object can't be changed |
 | `tests/test_relevance.py` | ~30 titles (many real ones from our research) that must pass or be rejected, using the real `relevance.yaml` |
 | `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, loading the real company config |
+| `tests/test_greenhouse.py` | The Greenhouse fetcher with a fake site and a saved real-format answer: calls the right URL, keeps only Israeli jobs, converts fields, posting time to UTC, fails loudly. Plus 16 location examples: Israeli places pass; `Chicago, IL`, `Lodi, CA`, `Remote` don't |
+| `tests/fixtures/greenhouse_page.json` | A Greenhouse answer in the real format (one New York job, two Israeli jobs) |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

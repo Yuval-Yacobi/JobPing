@@ -6,11 +6,13 @@ import httpx
 import yaml
 
 from jobping.fetchers.base import Fetcher
+from jobping.fetchers.greenhouse import GreenhouseFetcher
 from jobping.fetchers.workday import WorkdayFetcher
 
 # Which adapter class handles each platform. A new platform = one new line here.
 PLATFORMS: dict[str, type[Fetcher]] = {
     "workday": WorkdayFetcher,
+    "greenhouse": GreenhouseFetcher,
 }
 
 

@@ -103,6 +103,45 @@ companies:
         - 462d9b819ff31060221ce2cad22df7c3  # Office - Israel - Tel Aviv
         - e62cc4173be310016a98d270a39f0000  # Tel Aviv-Yafo, Israel
 
+  # --- Greenhouse: official public API. "board" = the company's board token.
+  # Tokens confirmed by the board's company name (a guess can hit the wrong company!).
+  # No Israel filter on Greenhouse's side: the adapter keeps Israeli locations itself.
+
+  - key: wiz
+    name: Wiz
+    platform: greenhouse
+    board: wizinc
+
+  - key: appsflyer
+    name: AppsFlyer
+    platform: greenhouse
+    board: appsflyer
+
+  - key: payoneer
+    name: Payoneer
+    platform: greenhouse
+    board: payoneer
+
+  - key: jfrog
+    name: JFrog
+    platform: greenhouse
+    board: jfrog
+
+  - key: riskified
+    name: Riskified
+    platform: greenhouse
+    board: riskified
+
+  - key: taboola
+    name: Taboola
+    platform: greenhouse
+    board: taboola
+
+  - key: nice
+    name: NICE
+    platform: greenhouse
+    board: nice
+
   # Broadcom (broadcom.wd1 / broadcom / External_Career) is on Workday too, but had
   # NO jobs in Israel on 2026-11-18, so there is no Israel filter to use yet.
 

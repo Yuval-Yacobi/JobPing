@@ -1,0 +1,38 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://www.wiz.io/careers/job/4727893006/:title?gh_jid=4727893006",
+      "internal_job_id": 4571327006,
+      "location": {"name": "New York City"},
+      "id": 4727893006,
+      "updated_at": "2026-11-16T13:30:24-05:00",
+      "requisition_id": "5219",
+      "title": "Accounts Receivable Specialist",
+      "company_name": "Wiz, Inc.",
+      "first_published": "2026-11-06T10:52:02-05:00"
+    },
+    {
+      "absolute_url": "https://www.wiz.io/careers/job/4700000001/:title?gh_jid=4700000001",
+      "internal_job_id": 4500000001,
+      "location": {"name": "Tel Aviv, Israel"},
+      "id": 4700000001,
+      "updated_at": "2026-11-16T09:00:00+02:00",
+      "requisition_id": "5100",
+      "title": "Software Engineering Student",
+      "company_name": "Wiz, Inc.",
+      "first_published": "2026-11-10T09:00:00+02:00"
+    },
+    {
+      "absolute_url": "https://www.wiz.io/careers/job/4700000002/:title?gh_jid=4700000002",
+      "internal_job_id": 4500000002,
+      "location": {"name": "Herzliya"},
+      "id": 4700000002,
+      "updated_at": "2026-11-12T09:00:00+02:00",
+      "requisition_id": "5101",
+      "title": "Backend Engineer",
+      "company_name": "Wiz, Inc.",
+      "first_published": null
+    }
+  ],
+  "meta": {"total": 3}
+}
