@@ -1,0 +1,17 @@
+# Secrets: never upload (NFR-6)
+.env
+
+# Virtual environment: rebuilt from requirements.txt
+.venv/
+
+# Database and runtime data: local to each machine
+data/
+*.db
+
+# Logs
+logs/
+
+# Python cache files (created automatically)
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,10 @@
+# Libraries JobPing needs. Install with:
+#   python -m pip install -r requirements.txt
+# Versions are pinned so everyone gets exactly the same ones.
+
+httpx==0.28.1          # web requests to the careers sites (ADR-001)
+PyYAML==6.0.3          # reads config/companies.yaml
+python-dotenv==1.2.4   # loads secrets from the .env file (ADR-003)
+
+# For development only
+pytest==9.2.0          # runs the tests in tests/

@@ -1,0 +1,3 @@
+# Store all text files with LF line endings, on every OS.
+# Prevents the "LF will be replaced by CRLF" warnings and noisy diffs.
+* text=auto eol=lf
