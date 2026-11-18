@@ -52,6 +52,30 @@ def summary_message(company_name: str, jobs: list[JobPosting]) -> Message:
     return Message(subject, "\n".join(lines))
 
 
+def combined_summary_message(companies: list[tuple[str, list[JobPosting]]]) -> Message:
+    """Several companies had their first run together: ONE email instead of one each.
+
+    `companies` = [(company name, its relevant open jobs), ...]
+    """
+    total_jobs = sum(len(jobs) for _, jobs in companies)
+    subject = (f"[JobPing] Now watching {len(companies)} new companies, "
+               f"{total_jobs} relevant job{'s' if total_jobs != 1 else ''} open")
+
+    with_jobs = sorted((c for c in companies if c[1]), key=lambda c: c[0].lower())
+    without_jobs = sorted(name for name, jobs in companies if not jobs)
+
+    lines = [f"JobPing started watching {len(companies)} new companies.", ""]
+    for name, jobs in with_jobs:
+        lines.append(f"{name} - relevant jobs open right now:")
+        for job in jobs:
+            lines += [f"- {job.title} ({job.location})", f"  {job.url}"]
+        lines.append("")
+    if without_jobs:
+        lines += ["No relevant jobs right now at:", ", ".join(without_jobs), ""]
+    lines += ["From now on you'll get one email for each new relevant job.", "", SIGNATURE]
+    return Message(subject, "\n".join(lines))
+
+
 def health_message(company_name: str, runs: list[Run]) -> Message:
     """A company's site seems broken (FR-8). `runs` = the recent runs, newest first."""
     subject = f"[JobPing] PROBLEM: {company_name} could not be checked"

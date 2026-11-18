@@ -656,6 +656,7 @@ without any email, and a future WhatsApp notifier can reuse the same text.
 |---|---|
 | `job_message(job, company_name)` | One new job (FR-5). Subject: `[JobPing] NVIDIA: Software Student (Yokneam)`. Body: title, location, posting time (if known, in Israel time), link. |
 | `summary_message(company_name, jobs)` | First run for a company (FR-7): "now watching, N relevant jobs open," with each job and its link. Also sent when N = 0, as confirmation that watching started. |
+| `combined_summary_message(companies)` | **Several** companies had their first run together (e.g. a batch of 28 added at once): **one** email listing companies with relevant jobs first (with links), then one line naming the companies with none. Asked for by the user, so the inbox isn't flooded. |
 | `health_message(company_name, runs)` | A site seems broken (FR-8): the recent checks with time, status and error. |
 | `_city(location)` | `"Israel, Haifa"` → `"Haifa"` for the subject. Anything else (e.g. `"2 Locations"`) stays as it is. |
 | `_one_line(text)` | Collapses extra spaces and line breaks. A line break inside an email subject is not allowed. |
@@ -746,7 +747,7 @@ This is the only file that connects all the other parts.
 | `run_once(fetchers, rules, repo, notifier, names)` | **The heart of JobPing.** Checks every company, adds health alerts where needed, sends pending emails, returns a `RunReport`. Receives all its parts as parameters, so tests can pass fakes. |
 | `check_company(fetcher, rules, repo, report)` | One company: is this its first run? → record run start → fetch → if it fails, record the failure and **return without raising** (NFR-4) → save every job (alert only if new, relevant and not first run) → on the first run, add one summary alert → record run finished. |
 | `needs_health_alert(repo, company)` | **Rule 1:** the last 3 runs failed and the one before didn't → `True`. **Rule 2:** the site suddenly returned 0 jobs after ≥ 5 → `True`. True only when a problem **starts**, so you get one email per problem, not one every 20 minutes. |
-| `send_pending_alerts(repo, notifier, names, report)` | Sends every pending alert (including leftovers from earlier runs). Success → `sent`. Failure → `mark_alert_failed` (retried next run). |
+| `send_pending_alerts(repo, notifier, names, report)` | Sends every pending alert (including leftovers from earlier runs). If **more than one first-run summary** is pending, they become **one combined email**. Each email remembers which alerts it covers: success → all of them `sent`, failure → all of them `mark_alert_failed` (retried next run together). |
 | `build_message(alert, company_name, repo)` | Chooses the right email text by alert kind: job / summary / health. |
 | `main(argv)` | Program entry point: reads the `--no-jitter` option, sets up logging, waits a random delay, builds the real parts (config, Gmail, database, HTTP client), calls `run_once`, logs a summary line. Returns an **exit code**: 0 = all good, 1 = something failed, 2 = crashed. |
 | `setup_logging()` | Log to `logs/jobping.log` (and to the screen when there is one). |
@@ -762,6 +763,7 @@ run would count itself, and the first run would never be detected.
 | **dataclass** `RunReport` (not frozen) | counts during a run | Named counters that are **updated** as the run goes on (so not frozen). The `ok` property gives a yes/no answer for the exit code. |
 | **dict** `names` (key → display name) | email subjects | Look up "nvidia" → "NVIDIA" in O(1). `names.get(key, key)` falls back to the key if a company was removed from config. |
 | **list** of `Run` (newest first) | `needs_health_alert` | Slicing (`runs[:3]`) gives "the latest 3" directly. |
+| **list of (Message, list[Alert]) pairs** | `send_pending_alerts` | Separates *what we send* (emails) from *what we record* (alerts). One email can cover many alerts (the combined summary), and the pair keeps them together, so the database is updated correctly whether sending succeeds or fails. |
 
 ### Special things to know
 - **"Run once, then exit":** no endless loop inside the program. If a run crashes, the next one starts fresh 20 minutes later.

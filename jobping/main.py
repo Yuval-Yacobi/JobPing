@@ -20,7 +20,13 @@ from pathlib import Path
 from jobping.fetchers.base import Fetcher
 from jobping.fetchers.client import make_client
 from jobping.fetchers.registry import company_names, load_fetchers
-from jobping.messages import Message, health_message, job_message, summary_message
+from jobping.messages import (
+    Message,
+    combined_summary_message,
+    health_message,
+    job_message,
+    summary_message,
+)
 from jobping.models import Alert
 from jobping.notifier import EmailNotifier, Notifier, NotifyError
 from jobping.relevance import RelevanceFilter
@@ -129,17 +135,32 @@ def needs_health_alert(repo: Repository, company: str) -> bool:
 
 
 def send_pending_alerts(repo: Repository, notifier: Notifier, names: dict[str, str], report: RunReport) -> None:
-    """Send every pending alert, including ones that failed in earlier runs."""
-    for alert in repo.pending_alerts():
-        message = build_message(alert, names.get(alert.company, alert.company), repo)
+    """Send every pending alert, including ones that failed in earlier runs.
+
+    Several first-run summaries at once (e.g. many companies added together)
+    are combined into ONE email, so the inbox isn't flooded.
+    """
+    alerts = repo.pending_alerts()
+    summaries = [a for a in alerts if a.kind == "summary"]
+    emails: list[tuple[Message, list[Alert]]] = []   # each email + the alerts it covers
+
+    if len(summaries) > 1:
+        companies = [(names.get(a.company, a.company), repo.relevant_jobs(a.company)) for a in summaries]
+        emails.append((combined_summary_message(companies), summaries))
+        alerts = [a for a in alerts if a.kind != "summary"]
+    emails += [(build_message(a, names.get(a.company, a.company), repo), [a]) for a in alerts]
+
+    for message, covered in emails:
         try:
             notifier.send(message)
         except NotifyError as error:
-            repo.mark_alert_failed(alert.id, str(error))   # stays pending → retried next run
+            for alert in covered:
+                repo.mark_alert_failed(alert.id, str(error))   # stays pending → retried next run
             report.emails_failed += 1
             log.warning("email FAILED (%s): %s", message.subject, error)
             continue
-        repo.mark_alert_sent(alert.id)
+        for alert in covered:
+            repo.mark_alert_sent(alert.id)
         report.emails_sent += 1
         log.info("email sent: %s", message.subject)
 

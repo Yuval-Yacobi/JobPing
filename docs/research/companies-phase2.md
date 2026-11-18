@@ -75,6 +75,29 @@ The Israel filter IDs (facets) still need to be looked up per company, as was do
 
 Side finding: Mobileye's page also links to **Mentee Robotics** jobs on **Comeet** (`comeet.com/jobs/mentee_robotics/...`).
 
+## Pass 4: more companies on supported platforms (2026-11-18)
+
+Tried ~90 board-name guesses for ~80 companies against the official Greenhouse, Lever
+(global + EU) and Ashby APIs, confirming the board's company name, plus ~20 Workday
+address guesses. **28 companies added** (config only), on the user's choice ("add all"):
+
+- **Greenhouse (23):** Cato Networks (37 jobs in Israel), Similarweb (25), SentinelOne
+  (`sentinellabs`, 20), Gong (`gongio`, 14), Navan (`tripactions`, 13), Via (11),
+  Transmit Security (8), Axonius, Forter, Yotpo, MongoDB (7 each), Orca Security, Datadog (4),
+  BigID (3), Elastic, Okta (2), Optimove, Island, Fireblocks, Augury, Torq, Salt Security, Zscaler (1)
+- **Ashby (4):** Lemonade (21), Moon Active (18), Snowflake (2), Redis (1)
+- **Workday (1):** Philips (9). ⚠️ Its Israel ID (`6e1b2a93...`) is **not** the shared
+  `0845...d89a`, which corrects the earlier assumption that all Workday companies share it.
+
+Not added (0 Israel jobs or empty board): Armis, HiBob, Melio, Pagaya, Bringg, Cloudflare, Deel.
+
+### ⚠️ Lesson: research traffic can hurt the real runs
+Most Workday guesses answered **`429 Too Many Requests`**, and right afterwards the real
+JobPing run also got `429` from **Intel, NVIDIA, Applied Materials, KLA, Cadence and Palo
+Alto**. Workday seems to rate-limit per client **across all its customers** (shared
+infrastructure), so a burst of research requests "used up" JobPing's allowance. In future:
+space out research requests to Workday, and don't run research right before a scheduled run.
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").

@@ -74,15 +74,26 @@ def world():
         yield w
 
 
-def test_first_run_sends_one_summary_per_company_and_no_job_emails(world):
+def test_first_run_of_several_companies_sends_one_combined_email(world):
     world.intel.jobs = [job("A"), job("B", "Data Intern"), job("C", "Chef")]
 
     world.run()
 
-    assert world.notifier.subjects() == [
-        "[JobPing] Intel: now watching, 2 relevant jobs open",
-        "[JobPing] NVIDIA: now watching, 0 relevant jobs open",
-    ]
+    assert world.notifier.subjects() == ["[JobPing] Now watching 2 new companies, 2 relevant jobs open"]
+    body = world.notifier.sent[0].body
+    assert "Intel - relevant jobs open right now:" in body and "Data Intern" in body
+    assert "No relevant jobs right now at:\nNVIDIA" in body
+    assert world.repo.pending_alerts() == []          # both summaries marked as sent
+
+
+def test_combined_email_failure_keeps_all_its_summaries_pending(world):
+    world.notifier.broken = True
+    world.run()
+
+    assert len(world.repo.pending_alerts()) == 2      # both retried next run
+    world.notifier.broken = False
+    world.run()
+    assert world.notifier.subjects() == ["[JobPing] Now watching 2 new companies, 0 relevant jobs open"]
 
 
 def test_new_relevant_job_after_first_run_sends_one_email(world):

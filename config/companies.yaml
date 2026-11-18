@@ -37,8 +37,8 @@ companies:
         - 2fcb99c455831013ea52bbe14cf9326c  # Israel
 
   # --- Phase 2 (docs/research/companies-phase2.md) ---------------------------
-  # Workday shares country IDs across companies: 084562884af243748dad7c84c304d89a = Israel.
-  # Only the filter's NAME differs per company.
+  # Many Workday companies share the country ID 084562884af243748dad7c84c304d89a = Israel,
+  # and only the filter's NAME differs. Not all: Philips uses its own ID (see below).
 
   - key: salesforce
     name: Salesforce
@@ -165,6 +165,50 @@ companies:
     name: Monday.com
     platform: ashby
     board: monday.com        # found in monday.com/careers (links to jobs.ashbyhq.com/monday.com)
+
+  - key: philips
+    name: Philips
+    platform: workday
+    host: philips.wd3.myworkdayjobs.com
+    tenant: philips
+    site: jobs-and-careers
+    facets:
+      locationHierarchy1:
+        - 6e1b2a934716103c2adde8e0944f00ee  # Israel (Philips's own ID, not the shared one)
+
+  # --- Batch added 2026-11-18 (research pass 4, companies-phase2.md).
+  # Board names confirmed against the API's company name; Israel jobs counted that day.
+
+  # Greenhouse
+  - {key: cato-networks, name: Cato Networks, platform: greenhouse, board: catonetworks}
+  - {key: similarweb, name: Similarweb, platform: greenhouse, board: similarweb}
+  - {key: sentinelone, name: SentinelOne, platform: greenhouse, board: sentinellabs}
+  - {key: gong, name: Gong, platform: greenhouse, board: gongio}
+  - {key: navan, name: Navan, platform: greenhouse, board: tripactions}
+  - {key: via, name: Via, platform: greenhouse, board: via}
+  - {key: transmit-security, name: Transmit Security, platform: greenhouse, board: transmitsecurity}
+  - {key: axonius, name: Axonius, platform: greenhouse, board: axonius}
+  - {key: forter, name: Forter, platform: greenhouse, board: forter}
+  - {key: yotpo, name: Yotpo, platform: greenhouse, board: yotpo}
+  - {key: mongodb, name: MongoDB, platform: greenhouse, board: mongodb}
+  - {key: orca-security, name: Orca Security, platform: greenhouse, board: orcasecurity}
+  - {key: datadog, name: Datadog, platform: greenhouse, board: datadog}
+  - {key: bigid, name: BigID, platform: greenhouse, board: bigid}
+  - {key: elastic, name: Elastic, platform: greenhouse, board: elastic}
+  - {key: okta, name: Okta, platform: greenhouse, board: okta}
+  - {key: optimove, name: Optimove, platform: greenhouse, board: optimove}
+  - {key: island, name: Island, platform: greenhouse, board: island}
+  - {key: fireblocks, name: Fireblocks, platform: greenhouse, board: fireblocks}
+  - {key: augury, name: Augury, platform: greenhouse, board: augury}
+  - {key: torq, name: Torq, platform: greenhouse, board: torq}
+  - {key: salt-security, name: Salt Security, platform: greenhouse, board: saltsecurity}
+  - {key: zscaler, name: Zscaler, platform: greenhouse, board: zscaler}
+
+  # Ashby
+  - {key: lemonade, name: Lemonade, platform: ashby, board: lemonade}
+  - {key: moon-active, name: Moon Active, platform: ashby, board: moonactive}
+  - {key: snowflake, name: Snowflake, platform: ashby, board: snowflake}
+  - {key: redis, name: Redis, platform: ashby, board: redis}
 
   # Broadcom (broadcom.wd1 / broadcom / External_Career) is on Workday too, but had
   # NO jobs in Israel on 2026-11-18, so there is no Israel filter to use yet.

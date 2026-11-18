@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from jobping.messages import health_message, job_message, summary_message
+from jobping.messages import combined_summary_message, health_message, job_message, summary_message
 from jobping.models import JobPosting, Run
 
 
@@ -55,6 +55,19 @@ def test_summary_with_no_jobs():
 
 def test_summary_with_one_job_says_job_not_jobs():
     assert summary_message("Intel", [make_job()]).subject.endswith("1 relevant job open")
+
+
+def test_combined_summary_lists_companies_with_jobs_first():
+    message = combined_summary_message([
+        ("Wiz", []),
+        ("Cato Networks", [make_job(title="SW Student", location="Tel Aviv")]),
+        ("Axonius", []),
+    ])
+
+    assert message.subject == "[JobPing] Now watching 3 new companies, 1 relevant job open"
+    body = message.body
+    assert body.index("Cato Networks - relevant jobs") < body.index("No relevant jobs right now at:")
+    assert "Axonius, Wiz" in body                     # alphabetical
 
 
 def test_health_message_shows_errors():
