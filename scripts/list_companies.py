@@ -23,6 +23,7 @@ PLATFORM_INFO = {
     "ashby": ("Ashby", "official public API"),
     "lever": ("Lever", "official public API"),
     "eightfold": ("Eightfold", "the careers site's JSON API"),
+    "apple": ("Apple (own site)", "job data embedded in its search page"),
 }
 
 

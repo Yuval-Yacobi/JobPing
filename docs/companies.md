@@ -1,6 +1,6 @@
 # Companies JobPing Watches
 
-> **103 companies** hiring in Israel. Generated on 18 Nov 2026
+> **104 companies** hiring in Israel. Generated on 18 Nov 2026
 > from `config/companies.yaml` by `scripts/list_companies.py`. Don't edit by hand.
 
 ## Summary
@@ -12,8 +12,9 @@
 | Workday | the careers site's JSON API | 9 |
 | Ashby | official public API | 6 |
 | Lever | official public API | 2 |
+| Apple (own site) | job data embedded in its search page | 1 |
 | Eightfold | the careers site's JSON API | 1 |
-| **Total** | | **103** |
+| **Total** | | **104** |
 
 ## Comeet (44)
 
@@ -142,11 +143,17 @@
 | 101 | Cloudinary | `cloudinary` |
 | 102 | Mobileye | `mobileye` |
 
+## Apple (own site) (1)
+
+| # | Company | Config key |
+|---|---|---|
+| 103 | Apple | `apple` |
+
 ## Eightfold (1)
 
 | # | Company | Config key |
 |---|---|---|
-| 103 | Amdocs | `amdocs` |
+| 104 | Amdocs | `amdocs` |
 
 ## Listed but not checked (2)
 

@@ -19,6 +19,7 @@ structures it uses (and why), and the special Python ideas you need to know.
    - 6e. [`jobping/fetchers/lever.py`](#6e-jobpingfetchersleverpy) — the Lever adapter
    - 6f. [`jobping/fetchers/ashby.py`](#6f-jobpingfetchersashbypy) — the Ashby adapter
    - 6g. [`jobping/fetchers/comeet.py`](#6g-jobpingfetcherscomeetpy) — the Comeet adapter
+   - 6h. [`jobping/fetchers/apple.py`](#6h-jobpingfetchersapplepy) — the Apple adapter (a company's own site)
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -559,6 +560,43 @@ and counted its Israel jobs through the API.
 
 ---
 
+## 6h. `jobping/fetchers/apple.py`
+
+### General summary
+The first adapter for a **company's own careers system** (one adapter, one company).
+Apple has **no public jobs API**, but its search page `jobs.apple.com/en-il/search?location=israel-ISR`
+**embeds the results as JSON** inside a `<script>` tag. The adapter reads that data page
+by page (20 jobs per page, `&page=1, 2, ...`), with a 2-second pause before each page.
+
+**Why Apple but not Google?** Google's careers page embeds its jobs too, but Google's
+`robots.txt` explicitly says `Disallow: /about/careers/applications/jobs/results`. JobPing
+respects what sites ask (ADR-001), so Google isn't watched.
+
+### Functions and constants
+
+| Name | What it is / does |
+|---|---|
+| `EMBEDDED_DATA` | A regex that finds `window.__staticRouterHydrationData = JSON.parse("...")` in the page |
+| `fetch()` | Loops over pages until it has `totalRecords` postings or a page is empty (a `for ... else` raises if 100 pages weren't enough). Double-checks Israel, then `convert_all`. |
+| `_fetch_page(page)` | Gets one page, finds the embedded data, decodes it **twice** (see below), and checks `loaderData.search.searchResults` is a list. Otherwise **fail loudly**: "page no longer contains job data (site changed?)". |
+| `_to_job(posting)` | Requires `positionId`, `postingTitle`, `transformedPostingTitle`. Link: `jobs.apple.com/en-il/details/<id>/<slug>`. Date: `postDateInGMT` (a real posting time). |
+| `_in_israel(posting)` | Any location with `countryID == "iso-country-ISR"` or `countryName == "Israel"`. |
+
+### Data structures
+
+| Structure | Why |
+|---|---|
+| **dict** (ID → job) inside `convert_all` | Apple lists the **same job more than once** (134 entries, 100 real jobs on 2026-11-18, e.g. `200695651-0865` and `-0836`). Keying by `positionId` keeps each real job once, so there are no duplicate emails. |
+
+### Special things to know
+- **Decoding twice:** the page contains `JSON.parse("{\"loaderData\": ...}")`, which is JSON **inside a string**. `json.loads` #1 turns the JavaScript string literal into text, and `json.loads` #2 turns that text into Python data.
+- **`for ... else`:** the `else` block runs only if the loop finished **without** `break`. Here that means "we read 100 pages and never reached the total", which is a safety stop.
+- **Fragility (an honest trade-off):** embedded page data isn't an official API, so a redesign can break it. The checks make that visible right away (a PROBLEM email) instead of silently returning 0 jobs.
+- **Slow pages:** each page is ~260 KB of HTML, and a full Apple check takes ~1.5 minutes. That's fine for a 20-minute schedule.
+- **Testing without Apple:** the tests build fake HTML pages exactly the way Apple does, `JSON.parse(json.dumps(json.dumps(data)))`, so they cover the double decoding.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -578,7 +616,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ..., "comeet": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ..., "comeet": ..., "apple": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -909,6 +947,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/fixtures/ashby_board.json` | An Ashby answer in the real format (Tel Aviv, New York, London + Tel Aviv, and a hidden job) |
 | `tests/test_comeet.py` | The Comeet fetcher: URL with company ID + token, keeps public Israeli positions (by country or city), prefers the company's own job link, wrong token fails clearly, **unquoted YAML ID is caught** |
 | `tests/fixtures/comeet_positions.json` | A Comeet answer in the real format (Herzliya, Kyiv, Tel Aviv by city, and an internal-only position) |
+| `tests/test_apple.py` | The Apple fetcher with fake HTML pages built like Apple's (JSON inside `JSON.parse("...")`): asks for Israel page by page, reads all pages, converts a job (link, GMT date), drops non-Israel jobs, a redesigned page or new data format fails loudly |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

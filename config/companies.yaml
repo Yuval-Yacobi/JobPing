@@ -283,6 +283,11 @@ companies:
     site: mobileye
     region: eu
 
+  # --- Companies with their own careers system (one adapter each).
+  # Apple: no public API; the search page embeds the results as JSON (fetchers/apple.py).
+  # Google is NOT here on purpose: its robots.txt disallows /about/careers/applications/jobs/results.
+  - {key: apple, name: Apple, platform: apple}
+
   # --- Eightfold: GET https://{host}/api/pcsx/search?domain={domain}&location=Israel
 
   - key: amdocs

@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import yaml
 
+from jobping.fetchers.apple import AppleFetcher
 from jobping.fetchers.ashby import AshbyFetcher
 from jobping.fetchers.base import Fetcher, FetchError
 from jobping.fetchers.comeet import ComeetFetcher
@@ -21,6 +22,7 @@ PLATFORMS: dict[str, type[Fetcher]] = {
     "lever": LeverFetcher,
     "ashby": AshbyFetcher,
     "comeet": ComeetFetcher,
+    "apple": AppleFetcher,     # a company's own site: one adapter for one company
 }
 
 

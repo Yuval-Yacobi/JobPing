@@ -164,6 +164,15 @@ purpose: accounting firms, not tech companies.
 
 **Total after pass 7: 103 companies, 44 of them on Comeet.**
 
+## Pass 8: Google, Apple, Meta, Viber (2026-11-18, the user's request)
+
+| Company | Finding | Decision |
+|---|---|---|
+| **Apple** | Own site. `jobs.apple.com/en-il/search?location=israel-ISR&page=N` embeds the results as JSON (`window.__staticRouterHydrationData = JSON.parse("...")` → `loaderData.search.searchResults`, `totalRecords`). 134 entries = **100 real jobs** (the same job is listed more than once with different id suffixes). Real posting time (`postDateInGMT`). | ✅ Added (`fetchers/apple.py`). 4 relevant student jobs on day one. |
+| **Google** | Own site. The old API (`careers.google.com/api/v3/search`) is gone (404). The results page embeds jobs (67 in Israel), **but `robots.txt` says `Disallow: /about/careers/applications/jobs/results`**. | 🚫 Not added: respecting robots.txt (ADR-001). |
+| **Meta** | `metacareers.com`: jobs load through private GraphQL calls; almost nothing in the page. | ❌ Not realistic. |
+| **Rakuten Viber** | `viber.com/en/careers` shows no platform fingerprint. Jobs exist in Ramat Gan (per LinkedIn). | ⏳ Needs the user's browser check (one job link). |
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").
