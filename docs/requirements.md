@@ -4,13 +4,13 @@
 
 ## 1. Purpose
 
-JobPing watches the careers sites of selected tech companies. When a new job posting relevant to a Computer Science student appears in Israel, it sends an email alert, so the user can apply early.
+JobPing watches the careers sites of **many tech companies that hire in Israel**. When a new job posting relevant to a Computer Science student appears in Israel, it sends an email alert, so the user can apply early.
 
 ## 2. Scope (v1)
 
 | In scope | Out of scope (for now) |
 |---|---|
-| Companies: Intel, NVIDIA, Microsoft | Other companies (the design should make adding them easy) |
+| Companies: **many tech companies hiring in Israel** (the goal). **Phase 1:** Intel, NVIDIA, Microsoft, until the whole system works end to end. **Phase 2:** research which hiring platforms Israeli companies use, build the company list together, and add adapters and companies. ✅ *Decided* | Companies with no jobs in Israel |
 | Location: Israel only | Other countries |
 | Channel: Email | WhatsApp / Telegram / SMS |
 | Language: Python | Web dashboard / UI |
@@ -41,6 +41,7 @@ JobPing watches the careers sites of selected tech companies. When a new job pos
 | NFR-5 | Extensibility | Adding a company that uses an already-supported platform should be configuration only, with no new code. |
 | NFR-6 | Security | Credentials (email password / API keys) live in environment variables or a `.env` file that is git-ignored. They are never committed. |
 | NFR-7 | Testability | Parsers can be tested offline against saved sample responses (fixtures). |
+| NFR-9 | Scale | The system must handle **many companies** (target **[OPEN]**: e.g. 50–100+) within one 20-minute run, while staying polite to each site (NFR-2). |
 | NFR-8 | Observability | Every run logs: company, number of postings fetched, number new, number alerted, errors. |
 
 ## 5. Relevance Criteria
