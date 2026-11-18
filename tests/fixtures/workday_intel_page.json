@@ -1,0 +1,21 @@
+{
+  "total": 2,
+  "jobPostings": [
+    {
+      "title": "Practical Engineering Student -  Kiryat Gat",
+      "externalPath": "/job/Israel-Kiryat-Gat/Practical-Engineering-Student----Kiryat-Gat_JR0281401",
+      "locationsText": "Israel, Kiryat-Gat",
+      "postedOn": "Posted 2 Days Ago",
+      "bulletFields": ["JR0281401"]
+    },
+    {
+      "title": "Mechanical\\Materials\\Chemical Engineering Student for Intel Kiryat Gat",
+      "externalPath": "/job/Israel-Kiryat-Gat/Mechanical-Materials-Chemical-Engineering-Student-for-Intel-Kiryat-Gat_JR0289159",
+      "locationsText": "Israel, Kiryat-Gat",
+      "postedOn": "Posted Today",
+      "bulletFields": ["JR0289159"]
+    }
+  ],
+  "facets": [],
+  "userAuthenticated": false
+}

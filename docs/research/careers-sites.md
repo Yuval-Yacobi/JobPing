@@ -81,6 +81,8 @@ It returns `jobPostingInfo` with: `jobDescription` (HTML), `location`, `country.
 ### Pitfalls found
 - ⚠️ **`postedOn` is relative text** ("Posted Today", "Posted 30+ Days Ago"), not a date. **We must record our own `first_seen_at` timestamp.** This is a strong argument for storing state in a database.
 - ⚠️ Without filters, NVIDIA reports `total: 2000`, which looks like a cap. Always filter to reduce the result size.
+- ⚠️ **`total` is only sent on the first page.** Later pages return `total: 0`. The fetcher reads the total from page 1 only (verified 2026-11-18).
+- ⚠️ Jobs in several cities have `locationsText` like `"2 Locations"` instead of a city name. This matters for Intel's daily full scan (filtering on our side by "starts with Israel" would miss them).
 - Facet IDs are opaque hashes and could change. Validate them at startup, or look them up by name.
 
 ### robots.txt
@@ -157,6 +159,9 @@ GET https://apply.careers.microsoft.com/api/pcsx/search
 
 - The status and error fields sit **inside** the body (`"status": 200`, `"error": {...}`). The parser should check them, not just the HTTP status code.
 - **TODO:** total count and page size (not in the captured snippet). Is there a newest-first `sort_by` value?
+
+### Python client test (2026-11-18)
+A single plain request from Python (`httpx`), with JobPing's honest User-Agent, got **`429 Please try again later`** with no `Retry-After` header. The same URL works in a normal browser. So Microsoft blocks automated clients, not just high request rates. Per ADR-001 Q-C, Microsoft is **best-effort**: built in step 7, and revisited then.
 
 ### Implications
 - Microsoft is our **"hard" source**: different platform, strict rate limiting, response format still unknown.
