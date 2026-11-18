@@ -98,6 +98,11 @@ Alto**. Workday seems to rate-limit per client **across all its customers** (sha
 infrastructure), so a burst of research requests "used up" JobPing's allowance. In future:
 space out research requests to Workday, and don't run research right before a scheduled run.
 
+**Follow-up (16:03 run):** with no research traffic at all, KLA and Palo Alto still got
+`429`: JobPing's own ~45 Workday requests in ~2 minutes (NVIDIA alone is 20 pages) were
+now too many. **Fix:** 2.5s before every Workday request (was 1s between pages only), and
+a 429 now waits 30s and is retried once (was 2s/4s quick retries).
+
 ## Pass 5: Israeli startups (2026-11-18)
 
 Tried ~110 board names of Israeli startups (cyber, AI/dev tools, fintech, health, mobility)

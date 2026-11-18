@@ -133,6 +133,64 @@ def test_gives_up_after_repeated_429():
         fetcher.fetch()
 
 
+def recording_fetcher(handler, waits: list) -> WorkdayFetcher:
+    """Like make_fetcher, but remembers every wait instead of skipping it."""
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return WorkdayFetcher("intel", client, host="h", tenant="t", site="s", facets={},
+                          sleep=waits.append)
+
+
+def test_429_waits_long_and_retries_only_once():
+    calls, waits = [], []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(429)
+
+    with pytest.raises(FetchError, match="429"):
+        recording_fetcher(handler, waits).fetch()
+
+    assert len(calls) == 2                    # one retry only
+    assert waits == [2.5, 30]                 # polite pause, then a long rate-limit wait
+
+
+def test_server_error_retries_quickly_with_backoff():
+    calls, waits = [], []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503)
+
+    with pytest.raises(FetchError, match="503"):
+        recording_fetcher(handler, waits).fetch()
+
+    assert len(calls) == 3
+    assert waits == [2.5, 2.0, 4.0]           # polite pause, then 2s, 4s
+
+
+def test_honors_retry_after_header():
+    answers = iter([httpx.Response(429, headers={"Retry-After": "7"}),
+                    httpx.Response(200, json={"total": 0, "jobPostings": []})])
+    waits = []
+
+    recording_fetcher(lambda r: next(answers), waits).fetch()
+
+    assert waits == [2.5, 7.0]
+
+
+def test_pauses_before_every_page():
+    pages = {0: [posting(f"A{i}") for i in range(20)], 20: [posting("B")]}
+    waits = []
+
+    def handler(request):
+        offset = json.loads(request.content)["offset"]
+        return httpx.Response(200, json={"total": 21, "jobPostings": pages[offset]})
+
+    recording_fetcher(handler, waits).fetch()
+
+    assert waits == [2.5, 2.5]                # one pause before each of the 2 pages
+
+
 def test_client_error_is_not_retried():
     calls = []
 

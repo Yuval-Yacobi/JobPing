@@ -14,7 +14,9 @@ from jobping.models import JobPosting
 
 PAGE_SIZE = 20       # Workday's page size
 MAX_JOBS = 2000      # safety stop, so a bug can never loop forever
-PAGE_DELAY = 1.0     # seconds between pages, to be polite (NFR-2)
+# Seconds before EVERY Workday request (also between companies). All Workday companies
+# share one rate limit, so 1s blocked us (429) with 9 companies; 2.5s is gentler (NFR-2).
+PAGE_DELAY = 2.5
 
 
 class WorkdayFetcher(Fetcher):
@@ -44,6 +46,7 @@ class WorkdayFetcher(Fetcher):
         total = None
 
         while True:
+            self._sleep(PAGE_DELAY)   # before every request, so companies are spaced out too
             data = self._fetch_page(offset)
             page = data["jobPostings"]
 
@@ -57,7 +60,6 @@ class WorkdayFetcher(Fetcher):
                 break
             if offset >= MAX_JOBS:
                 raise FetchError(f"{self.company}: more than {MAX_JOBS} jobs, stopping")
-            self._sleep(PAGE_DELAY)
 
         # Converts all, skips a few unreadable ones, removes duplicates (base.py).
         return self.convert_all(postings, self._to_job)

@@ -214,6 +214,8 @@ on temporary errors.
 | `MAX_ATTEMPTS` | 3 | At most 3 tries per request |
 | `BASE_DELAY_SECONDS` | 2.0 | First wait: 2s, then 4s (doubles each time) |
 | `MAX_RETRY_AFTER_SECONDS` | 60 | Never wait longer than this, whatever the site asks |
+| `RATE_LIMIT_WAIT_SECONDS` | 30 | After **429** ("too many requests"), wait 30s, not 2s |
+| `RATE_LIMIT_MAX_ATTEMPTS` | 2 | A 429 is retried **once**, so a run where a whole platform blocks us still ends in a few minutes |
 
 ### Functions
 
@@ -236,8 +238,12 @@ on temporary errors.
 |---|---|---|
 | 200 | OK | return the response |
 | 404 | not found | fail immediately (retrying won't help) |
-| 429 | too many requests | wait, retry |
-| 500–504 | temporary server problem | wait, retry |
+| 429 | too many requests | wait **30s** (or the site's `Retry-After`), retry **once** |
+| 500–504 | temporary server problem | wait 2s, then 4s, retry (up to 3 tries) |
+
+**Why 429 is treated differently (learned the hard way, 2026-11-18):** a 429 means
+"you are asking too often." Retrying after 2 seconds only adds more requests. Workday
+blocked us several times that day, so a 429 now gets one long pause instead of quick retries.
 
 ### Special things to know
 - **Exponential back-off:** each wait doubles (2s → 4s). An overloaded site gets more and more breathing room, instead of being hammered.
@@ -265,7 +271,7 @@ every Workday company; only the config differs.
 |---|---|---|
 | `PAGE_SIZE` | 20 | jobs per page (Workday's size) |
 | `MAX_JOBS` | 2000 | safety stop, so a bug can never loop forever |
-| `PAGE_DELAY` | 1.0 | seconds between pages (politeness, NFR-2) |
+| `PAGE_DELAY` | 2.5 | seconds **before every** Workday request, so companies are spaced out too. All Workday companies share **one** rate limit; at 1.0s, 9 companies got us blocked (429). |
 
 ### Functions
 
