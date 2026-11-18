@@ -7,6 +7,7 @@ import yaml
 
 from jobping.fetchers.ashby import AshbyFetcher
 from jobping.fetchers.base import Fetcher, FetchError
+from jobping.fetchers.comeet import ComeetFetcher
 from jobping.fetchers.eightfold import EightfoldFetcher
 from jobping.fetchers.greenhouse import GreenhouseFetcher
 from jobping.fetchers.lever import LeverFetcher
@@ -19,6 +20,7 @@ PLATFORMS: dict[str, type[Fetcher]] = {
     "eightfold": EightfoldFetcher,
     "lever": LeverFetcher,
     "ashby": AshbyFetcher,
+    "comeet": ComeetFetcher,
 }
 
 

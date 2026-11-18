@@ -2,8 +2,9 @@
 
 **Get an email within ~20 minutes when a tech company in Israel posts a student job in your field.**
 
-JobPing watches the careers sites of **59 tech companies** hiring in Israel, from Intel,
-NVIDIA and Mobileye to Wiz, Monday.com, Cato Networks and startups like Apiiro and Cymulate. Every 20 minutes it checks for
+JobPing watches the careers sites of **84 tech companies** hiring in Israel, from Intel,
+NVIDIA and Mobileye to Wiz, Monday.com, Fiverr, SolarEdge and startups like VAST Data,
+DriveNets, AI21 Labs and Upwind. Every 20 minutes it checks for
 new postings, keeps only **student / intern** jobs in **software, hardware, data, algorithms,
 verification...**, and emails each new match with a direct link. Student positions fill fast,
 and applying early matters.
@@ -26,11 +27,11 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
                                          │
      config/companies.yaml ──► one adapter per hiring PLATFORM, configured per company
                                          │
-        ┌──────────────┬────────────────┼───────────────┬──────────────┐
-     Workday      Greenhouse        Ashby          Lever        Eightfold
-   (Intel, NVIDIA, (Wiz, JFrog,    (Monday.com,   (Mobileye)    (Amdocs)
-    Marvell, ...)   Cato, ...)      Lemonade, ...)
-        └──────────────┴────────────────┼───────────────┴──────────────┘
+     ┌───────────┬────────────┬─────────┼─────────┬───────────┬──────────┐
+  Workday    Greenhouse     Comeet      Ashby     Lever     Eightfold
+ (Intel,     (Wiz, JFrog,  (Fiverr,   (Monday,  (Mobileye, (Amdocs)
+  NVIDIA..)   Cato, ...)   VAST, ...) Lemonade) Cloudinary)
+     └───────────┴────────────┴─────────┼─────────┴───────────┴──────────┘
                                          ▼
                      JobPosting: one shared format for every site
                                          ▼
@@ -54,6 +55,7 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
 | Platform | API | Companies |
 |---|---|---|
 | **Greenhouse** | official public API | 41: Wiz, AppsFlyer, Payoneer, JFrog, Riskified, Taboola, NICE, Playtika, Lightricks, Teads, Cato Networks, Similarweb, SentinelOne, Gong, Navan, Via, Apiiro, Cymulate, Eleos Health, ... |
+| **Comeet** | documented Careers API | 25: Fiverr, SolarEdge, VAST Data, DriveNets, CommIT, Dream, Kela, Upwind, Claroty, Pentera, Silverfort, Global-e, CEVA, Classiq, Earnix, AI21 Labs, Qodo, Zenity, ... |
 | **Workday** | the careers site's JSON API | 9: Intel, NVIDIA, Salesforce, Marvell, Applied Materials, KLA, Cadence, Palo Alto Networks (+CyberArk), Philips |
 | **Ashby** | official public API | 6: Monday.com, Lemonade, Moon Active, HoneyBook, Snowflake, Redis |
 | **Lever** (global + EU) | official public API | 2: Mobileye, Cloudinary |
@@ -93,7 +95,7 @@ Every technical decision was discussed and written down **before** coding:
 ## Tech stack
 
 **Python 3.14**: `httpx` (HTTP), `sqlite3` (database, hand-written SQL behind a repository
-layer, with schema migrations), `smtplib` (email), `PyYAML` (config), `pytest` (136 tests,
+layer, with schema migrations), `smtplib` (email), `PyYAML` (config), `pytest` (146 tests,
 fully offline with `httpx.MockTransport`, fake SMTP and in-memory databases).
 Runs on Windows Task Scheduler.
 
@@ -131,7 +133,7 @@ jobping/
   main.py         one complete run
 config/           companies.yaml, relevance.yaml
 docs/             requirements, data model, ADRs, research, code guide
-tests/            136 tests + real-format API responses (fixtures)
+tests/            146 tests + real-format API responses (fixtures)
 scripts/          Windows Task Scheduler setup
 ```
 
@@ -154,6 +156,6 @@ Real problems found while running JobPing, each fixed and covered by a test:
 
 ## Roadmap
 
-- Comeet adapter (popular with Israeli startups: Fiverr, SolarEdge, ...)
+- More Comeet companies (each needs its company ID + public token)
 - Move from the PC to a free cloud server for true 24/7 (ADR-004, stage 2)
 - More channels (Telegram / WhatsApp) through the existing `Notifier` interface

@@ -127,6 +127,27 @@ points to **Comeet**, an Israeli hiring platform, as the most common one among I
 startups. A Comeet adapter is the biggest remaining opportunity. Its API needs each
 company's Comeet ID and public token, which have to be found per company.
 
+## Pass 6: Comeet (2026-11-18)
+
+**How it works:** Comeet's documented Careers API,
+`GET https://www.comeet.co/careers-api/2.0/company/{company_uid}/positions?token={token}`,
+returns a list of positions with `location.country`. A wrong token → HTTP 400
+"Account uid or token are not valid". A company's public page
+`comeet.com/jobs/<name>/<company_uid>` embeds both the ID (in its address) and the token.
+
+**Finding companies:** a company's page can't be found by name alone (no ID → 404).
+Web searches limited to comeet.com found public job links (which contain the company
+ID) for Israeli companies. A script then read each token from the public page, confirmed
+the company name, and counted Israel jobs through the API.
+
+**Added (25 companies, 470 jobs in Israel):** CommIT (49), VAST Data (44), DriveNets (39),
+Dream (36), Kela (31), SolarEdge (27), Upwind (25), Paragon (19), Fetcherr (18),
+Exodigo, Pentera, Noma Security (16 each), Claroty, Global-e (15), CEVA (14), Classiq (13),
+Earnix (12), Mentee Robotics, Zenity (11), Silverfort (10), Fiverr (9), OX Security (8),
+AI21 Labs, Qodo, A Security (4).
+
+**Not added:** Unleash, Galaxy (0 jobs); Tabnine, Caja (no token on their page).
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").

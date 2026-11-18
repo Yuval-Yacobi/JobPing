@@ -18,6 +18,7 @@ structures it uses (and why), and the special Python ideas you need to know.
    - 6d. [`jobping/fetchers/eightfold.py`](#6d-jobpingfetcherseightfoldpy) — the Eightfold adapter
    - 6e. [`jobping/fetchers/lever.py`](#6e-jobpingfetchersleverpy) — the Lever adapter
    - 6f. [`jobping/fetchers/ashby.py`](#6f-jobpingfetchersashbypy) — the Ashby adapter
+   - 6g. [`jobping/fetchers/comeet.py`](#6g-jobpingfetcherscomeetpy) — the Comeet adapter
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -516,6 +517,48 @@ names as a fallback. Jobs the company hid (`isListed: false`) are skipped.
 
 ---
 
+## 6g. `jobping/fetchers/comeet.py`
+
+### General summary
+The adapter for companies on **Comeet**, an Israeli hiring platform that is the most
+common one among **Israeli startups** (Fiverr, SolarEdge, VAST Data, DriveNets,
+Claroty, AI21...: 25 companies). It uses Comeet's documented **Careers API**, which
+companies use to show jobs on their own career sites. Each company needs two settings:
+its Comeet **company ID** (e.g. `"60.002"`) and its **public token**.
+
+**How companies were found:** Comeet job links look like
+`comeet.com/jobs/<name>/<company ID>/<job>/<job ID>`, so a **web search** for Comeet
+links gives the company ID. The company's public Comeet page contains the token
+(the page itself uses it to load jobs). A script then confirmed each company's name
+and counted its Israel jobs through the API.
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `__init__(company, client, *, company_uid, token, sleep)` | Builds the API URL. Refuses an ID or token that isn't **text** (`ValueError` → `MisconfiguredFetcher`), see the YAML trap below. |
+| `fetch()` | One GET request with the token. The answer must be a **list** (otherwise fail loudly). Keeps public (`is_internal` false) Israeli positions, then `convert_all`. |
+| `_to_job(position)` | Requires `uid` and `name`. Link: the company's own job page (`url_active_page`), else Comeet's hosted page. |
+| `_in_israel(position)` | `location.country == "IL"`, or the location's name or city is an Israeli place. |
+
+### Translation table (Comeet → JobPosting)
+
+| Comeet field | JobPosting field |
+|---|---|
+| `uid` (e.g. `"37.47B"`) | `external_id` |
+| `name` | `title` |
+| `location.name` | `location` |
+| `url_active_page` → `url_comeet_hosted_page` → `position_url` | `url` |
+| *(none: `time_updated` is the last edit, not the posting date)* | `posted_at = None` |
+
+### Special things to know
+- **The YAML trap:** in YAML, `company_uid: 19.000` (no quotes) is read as the **number** `19.0`, which would quietly become the wrong ID. Zenity's real ID is `19.000`! So IDs are always quoted in the config, the adapter rejects non-text IDs, and a test checks this. Lesson: **config formats guess types**, so validate what you read.
+- **A "public" token:** it's not a secret. It's embedded in the company's own public page so that page can load its jobs, so it can live in the config file. (Our real secret, the Gmail App Password, stays in `.env`.)
+- **Don't invent data:** Comeet has `time_updated`, not a posting date. Using it as `posted_at` would be wrong, so we store `None` (the same choice as Workday).
+- **A wrong token** gets HTTP 400 → `FetchError` right away (400 means "your request is wrong", so retrying won't help).
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -535,7 +578,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ..., "comeet": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -856,6 +899,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/fixtures/lever_postings.json` | A Lever answer in the real format (Jerusalem, Mumbai, and Munich + Petah Tikva) |
 | `tests/test_ashby.py` | The Ashby fetcher: right URL, keeps **listed Israeli** jobs (by country or secondary location), converts a real-format job, fails loudly |
 | `tests/fixtures/ashby_board.json` | An Ashby answer in the real format (Tel Aviv, New York, London + Tel Aviv, and a hidden job) |
+| `tests/test_comeet.py` | The Comeet fetcher: URL with company ID + token, keeps public Israeli positions (by country or city), prefers the company's own job link, wrong token fails clearly, **unquoted YAML ID is caught** |
+| `tests/fixtures/comeet_positions.json` | A Comeet answer in the real format (Herzliya, Kyiv, Tel Aviv by city, and an internal-only position) |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

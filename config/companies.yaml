@@ -216,6 +216,35 @@ companies:
   - {key: honeybook, name: HoneyBook, platform: ashby, board: honeybook}
   - {key: cloudinary, name: Cloudinary, platform: lever, site: cloudinary, region: global}
 
+  # --- Comeet: documented Careers API. company_uid + PUBLIC token, both from the
+  # company's public page comeet.com/jobs/<name>/<company_uid> (research pass 6).
+  # ⚠️ Always QUOTE company_uid: unquoted, YAML reads 19.000 as the number 19.0.
+  - {key: fiverr, name: Fiverr, platform: comeet, company_uid: "60.002", token: "62188018812631018862C4188"}
+  - {key: solaredge, name: SolarEdge, platform: comeet, company_uid: "71.00A", token: "17A5E8762BD08DC46E46E46E046E"}
+  - {key: commit, name: CommIT, platform: comeet, company_uid: "76.008", token: "67826D067833C0CF002D48020581368"}
+  - {key: vast-data, name: VAST Data, platform: comeet, company_uid: "43.001", token: "34110453411D4968234168209C31D49"}
+  - {key: drivenets, name: DriveNets, platform: comeet, company_uid: "72.006", token: "2769D81626762C4E762762C4EC4E1626"}
+  - {key: dream, name: Dream, platform: comeet, company_uid: "99.002", token: "99242FE9921CB6042FE396C42FE132442FE"}
+  - {key: kela, name: Kela Technologies, platform: comeet, company_uid: "2A.007", token: "A2747111E755B5F0513847114711A274711"}
+  - {key: upwind, name: Upwind Security, platform: comeet, company_uid: "49.004", token: "94440DC0944094401BCC12882510"}
+  - {key: paragon, name: Paragon, platform: comeet, company_uid: "76.006", token: "67626C46762D3A33B02D3A204E26C4676676"}
+  - {key: fetcherr, name: Fetcherr, platform: comeet, company_uid: "68.006", token: "866326432643ACA866219829FE10CC193229FE"}
+  - {key: exodigo, name: Exodigo, platform: comeet, company_uid: "89.005", token: "98542A398504C28391E130A391E391E2614"}
+  - {key: pentera, name: Pentera, platform: comeet, company_uid: "C5.00D", token: "5CD1D013435289B343501D012E682E68289B"}
+  - {key: noma-security, name: Noma Security, platform: comeet, company_uid: "3A.005", token: "A35477328D4001E9F146A5BDD146A28D4"}
+  - {key: claroty, name: Claroty, platform: comeet, company_uid: "F2.004", token: "2F4EC42F42F45E814AC1A945E814AC5E8"}
+  - {key: global-e, name: Global-e, platform: comeet, company_uid: "62.002", token: "262988131015727264C41572E4C10AE10AE"}
+  - {key: ceva, name: CEVA, platform: comeet, company_uid: "76.005", token: "67526BE6752D332D33026BE135F033A8"}
+  - {key: classiq, name: Classiq, platform: comeet, company_uid: "F7.008", token: "7F82FD01FE03FC037C87F87F82FD017E847B8"}
+  - {key: earnix, name: Earnix, platform: comeet, company_uid: "93.00B", token: "39B1207AD1AD1736736120739B193D736"}
+  - {key: mentee-robotics, name: Mentee Robotics, platform: comeet, company_uid: "6A.002", token: "A6248AE298853101F2614C45D7214C433EA5310"}
+  - {key: zenity, name: Zenity, platform: comeet, company_uid: "19.000", token: "9103660519012202D5024401B3091024403660"}
+  - {key: silverfort, name: Silverfort, platform: comeet, company_uid: "54.007", token: "45715B315B38AE22B8D051A0A457D051E61"}
+  - {key: ox-security, name: OX Security, platform: comeet, company_uid: "F8.006", token: "8F635C447B035C42CCE2CCE23D83EBA35C48F6"}
+  - {key: ai21, name: AI21 Labs, platform: comeet, company_uid: "E6.001", token: "6E12946DC230276E13DE93708294637083708"}
+  - {key: qodo, name: Qodo, platform: comeet, company_uid: "B8.00B", token: "8BB34623D1D45D8346203D1D08BB8BB"}
+  - {key: a-security, name: A Security, platform: comeet, company_uid: "EA.007", token: "AE74C51416A621F04C51AE720B52B9C4C51"}
+
   # Ashby
   - {key: lemonade, name: Lemonade, platform: ashby, board: lemonade}
   - {key: moon-active, name: Moon Active, platform: ashby, board: moonactive}

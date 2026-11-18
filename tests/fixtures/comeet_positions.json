@@ -1,0 +1,36 @@
+[
+  {
+    "name": "AI Engineer",
+    "department": "AI",
+    "location": {"name": "Herzliya", "country": "IL", "city": "Herzliya", "state": "Tel Aviv District"},
+    "url_comeet_hosted_page": "https://www.comeet.com/jobs/mentee_robotics/6A.002/ai-engineer/37.47B",
+    "url_active_page": "https://www.comeet.com/jobs/mentee_robotics/6A.002/ai-engineer/37.47B",
+    "uid": "37.47B",
+    "time_updated": "2026-11-16T15:16:18Z",
+    "company_name": "Mentee Robotics",
+    "is_internal": false,
+    "workplace_type": "On-site"
+  },
+  {
+    "name": "Backend Software Engineer",
+    "location": {"name": "Kyiv", "country": "UA", "city": "Kyiv"},
+    "url_comeet_hosted_page": "https://www.comeet.com/jobs/fiverr/60.002/backend-software-engineer-kyiv/36.219",
+    "uid": "36.219",
+    "is_internal": false
+  },
+  {
+    "name": "Software Engineering Student",
+    "location": {"name": "Tel Aviv Office", "country": null, "city": "Tel Aviv"},
+    "url_active_page": "https://www.fiverr.com/jobs/NTQuRDZG",
+    "url_comeet_hosted_page": "https://www.comeet.com/jobs/fiverr/60.002/student/54.D6F",
+    "uid": "54.D6F",
+    "is_internal": false
+  },
+  {
+    "name": "Internal Transfer Only",
+    "location": {"name": "Herzliya", "country": "IL", "city": "Herzliya"},
+    "url_comeet_hosted_page": "https://www.comeet.com/jobs/x/1/internal/AA.AAA",
+    "uid": "AA.AAA",
+    "is_internal": true
+  }
+]
