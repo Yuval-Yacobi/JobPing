@@ -148,6 +148,20 @@ AI21 Labs, Qodo, A Security (4).
 
 **Not added:** Unleash, Galaxy (0 jobs); Tabnine, Caja (no token on their page).
 
+## Pass 7: more Comeet companies (2026-11-18)
+
+Same method (web search for public Comeet links → token from the public page → API).
+**19 added:** abra (102 jobs in Israel), Team8 (39, its portfolio startups), Quantum Machines (25),
+INFINIDAT (18), Majestic Labs (17), Samsung R&D Israel (15), AllCloud (15), Port (11),
+Coralogix (10), Cognyte (9), Nuvoton Israel (9), Rapyd (8), BIScience (4), Checkmarx (3),
+Webbing (2), Surecomp, HyperGuest, Bluewhite, AlgoSec (1 each).
+
+**Not added (yet):** Vimeo, LIQUiDITY, env0, Green Invoice (page timed out, so retry later);
+ThriveDX, PTC (no token on their page). Deloitte and Somekh Chaikin (KPMG) skipped on
+purpose: accounting firms, not tech companies.
+
+**Total after pass 7: 103 companies, 44 of them on Comeet.**
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").

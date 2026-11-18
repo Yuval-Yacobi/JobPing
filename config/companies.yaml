@@ -244,6 +244,26 @@ companies:
   - {key: ai21, name: AI21 Labs, platform: comeet, company_uid: "E6.001", token: "6E12946DC230276E13DE93708294637083708"}
   - {key: qodo, name: Qodo, platform: comeet, company_uid: "B8.00B", token: "8BB34623D1D45D8346203D1D08BB8BB"}
   - {key: a-security, name: A Security, platform: comeet, company_uid: "EA.007", token: "AE74C51416A621F04C51AE720B52B9C4C51"}
+  # Comeet batch 2 (research pass 7)
+  - {key: abra, name: abra, platform: comeet, company_uid: "15.007", token: "517197323A1A2E1973A2E145CA2E0A2E"}
+  - {key: team8, name: Team8 (startups), platform: comeet, company_uid: "61.003", token: "16358C6EF2C61631639B558C0429"}
+  - {key: quantum-machines, name: Quantum Machines, platform: comeet, company_uid: "D6.000", token: "6D028E0DA022106D01470221036803D502210"}
+  - {key: infinidat, name: INFINIDAT, platform: comeet, company_uid: "D6.003", token: "6D328F2DA6221F221F221F221F002FC5"}
+  - {key: majestic-labs, name: Majestic Labs, platform: comeet, company_uid: "AA.004", token: "AA44A7C35345FC44A7C5FC4055205FC42A90"}
+  - {key: samsung-israel, name: Samsung R&D Israel, platform: comeet, company_uid: "D4.005", token: "4D518291CFE13540135413544D518291CFE"}
+  - {key: allcloud, name: AllCloud, platform: comeet, company_uid: "71.008", token: "1785E0758A482F01785E01782F05E0"}
+  - {key: port, name: Port, platform: comeet, company_uid: "59.004", token: "954414C02550414C4AA01BFC12A81BFC2550"}
+  - {key: coralogix, name: Coralogix, platform: comeet, company_uid: "06.004", token: "604241801E141E1460430200604604"}
+  - {key: cognyte, name: Cognyte, platform: comeet, company_uid: "F2.009", token: "2F9EDD2F92F911D61AC12F914CF11D62F9"}
+  - {key: nuvoton, name: Nuvoton Israel, platform: comeet, company_uid: "51.00F", token: "15F57C6DB15FAF8C5757CAF841D6DB"}
+  - {key: rapyd, name: Rapyd, platform: comeet, company_uid: "73.00E", token: "37E11766FC1F6E11761F6E6FC01BF06FC"}
+  - {key: biscience, name: BIScience, platform: comeet, company_uid: "0A.00B", token: "A0B464D1E213237141603C42282CA0B5058"}
+  - {key: checkmarx, name: Checkmarx, platform: comeet, company_uid: "C0.008", token: "C8320190002581902584B0708"}
+  - {key: webbing, name: Webbing, platform: comeet, company_uid: "46.00E", token: "64E25D464E12EA25D41F86193838BE38BE12EA"}
+  - {key: surecomp, name: Surecomp, platform: comeet, company_uid: "24.00E", token: "42E14E610B8259E217021701D420014E6"}
+  - {key: hyperguest, name: HyperGuest, platform: comeet, company_uid: "09.00B", token: "90B3642516390B1B2148583F4D242C90B0"}
+  - {key: bluewhite, name: Bluewhite, platform: comeet, company_uid: "D5.00D", token: "5DD232E0011971774232E02EE81197"}
+  - {key: algosec, name: AlgoSec, platform: comeet, company_uid: "71.006", token: "1765D874E8C4BB05D82ECA3AA3A176"}
 
   # Ashby
   - {key: lemonade, name: Lemonade, platform: ashby, board: lemonade}

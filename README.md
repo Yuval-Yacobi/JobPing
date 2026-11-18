@@ -2,7 +2,7 @@
 
 **Get an email within ~20 minutes when a tech company in Israel posts a student job in your field.**
 
-JobPing watches the careers sites of **84 tech companies** hiring in Israel, from Intel,
+JobPing watches the careers sites of **103 tech companies** hiring in Israel, from Intel,
 NVIDIA and Mobileye to Wiz, Monday.com, Fiverr, SolarEdge and startups like VAST Data,
 DriveNets, AI21 Labs and Upwind. Every 20 minutes it checks for
 new postings, keeps only **student / intern** jobs in **software, hardware, data, algorithms,
@@ -55,7 +55,7 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
 | Platform | API | Companies |
 |---|---|---|
 | **Greenhouse** | official public API | 41: Wiz, AppsFlyer, Payoneer, JFrog, Riskified, Taboola, NICE, Playtika, Lightricks, Teads, Cato Networks, Similarweb, SentinelOne, Gong, Navan, Via, Apiiro, Cymulate, Eleos Health, ... |
-| **Comeet** | documented Careers API | 25: Fiverr, SolarEdge, VAST Data, DriveNets, CommIT, Dream, Kela, Upwind, Claroty, Pentera, Silverfort, Global-e, CEVA, Classiq, Earnix, AI21 Labs, Qodo, Zenity, ... |
+| **Comeet** | documented Careers API | 44: Fiverr, SolarEdge, VAST Data, DriveNets, Quantum Machines, Rapyd, Coralogix, Checkmarx, INFINIDAT, Samsung R&D Israel, Claroty, Upwind, Silverfort, AI21 Labs, Port, ... |
 | **Workday** | the careers site's JSON API | 9: Intel, NVIDIA, Salesforce, Marvell, Applied Materials, KLA, Cadence, Palo Alto Networks (+CyberArk), Philips |
 | **Ashby** | official public API | 6: Monday.com, Lemonade, Moon Active, HoneyBook, Snowflake, Redis |
 | **Lever** (global + EU) | official public API | 2: Mobileye, Cloudinary |
