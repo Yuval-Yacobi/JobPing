@@ -5,6 +5,7 @@
 httpx==0.28.1          # web requests to the careers sites (ADR-001)
 PyYAML==6.0.3          # reads config/companies.yaml
 python-dotenv==1.2.4   # loads secrets from the .env file (ADR-003)
+tzdata==2026.6         # timezone data, for "Israel time" in emails (Windows lacks it)
 
 # For development only
 pytest==9.2.0          # runs the tests in tests/

@@ -3,7 +3,7 @@
 A guide to every code file: what it does, what each function does, which data
 structures it uses (and why), and the special Python ideas you need to know.
 
-> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–4).
+> Kept up to date as the project grows. Last update: 2026-11-18 (build steps 1–5).
 
 ## Contents
 
@@ -16,9 +16,11 @@ structures it uses (and why), and the special Python ideas you need to know.
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
-10. [Config files](#10-config-files)
-11. [Tests](#11-tests)
-12. [Glossary of Python ideas](#12-glossary-of-python-ideas)
+10. [`jobping/messages.py`](#10-jobpingmessagespy) — the text of every email
+11. [`jobping/notifier.py`](#11-jobpingnotifierpy) — sends email through Gmail
+12. [Config files](#12-config-files)
+13. [Tests](#13-tests)
+14. [Glossary of Python ideas](#14-glossary-of-python-ideas)
 
 ---
 
@@ -46,11 +48,13 @@ relevance.py               is this job relevant for me?  (rules from config/rele
 repository.py              save the job; is it NEW?  → if so, create a pending alert
         │                  (tables defined in schema.sql, stored in SQLite)
         ▼
-(step 5) notifier.py       send the pending alerts by email
+messages.py                write the email text (subject + body)
+        │
+        ▼
+notifier.py                send it through Gmail (secrets from .env)
 ```
 
-Coming in later steps: email (`notifier.py`) and the program that runs
-everything (`main.py`).
+Coming in step 6: the program that runs everything in order (`main.py`).
 
 ---
 
@@ -418,7 +422,85 @@ and safer than first asking "does it exist?" and then inserting.
 
 ---
 
-## 10. Config files
+## 10. `jobping/messages.py`
+
+### General summary
+Writes the **text** (subject + body) of the three kinds of email: a new job, the
+first-run summary, and "a site is broken." It only builds text and never sends:
+sending is `notifier.py`'s job. Keeping them apart means the text can be tested
+without any email, and a future WhatsApp notifier can reuse the same text.
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `job_message(job, company_name)` | One new job (FR-5). Subject: `[JobPing] NVIDIA: Software Student (Yokneam)`. Body: title, location, posting time (if known, in Israel time), link. |
+| `summary_message(company_name, jobs)` | First run for a company (FR-7): "now watching, N relevant jobs open," with each job and its link. Also sent when N = 0, as confirmation that watching started. |
+| `health_message(company_name, runs)` | A site seems broken (FR-8): the recent checks with time, status and error. |
+| `_city(location)` | `"Israel, Haifa"` → `"Haifa"` for the subject. Anything else (e.g. `"2 Locations"`) stays as it is. |
+| `_one_line(text)` | Collapses extra spaces and line breaks. A line break inside an email subject is not allowed. |
+| `_israel_time(moment)` | UTC → Israel time, as text like `18 Nov 2026, 11:15` (data model D4: store UTC, show local). |
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **frozen dataclass** `Message(subject, body)` | the return value of every function | Gives the two parts **names** (`message.subject`) instead of a tuple (`message[0]`), which is clearer and harder to mix up. Frozen, so a message can't be changed on its way to sending. |
+| **list of lines** `lines = [...]` then `"\n".join(lines)` | building the body | Adding lines to a list and joining once is cleaner (and faster) than adding strings together again and again. |
+
+### Special things to know
+- **`ZoneInfo("Asia/Jerusalem")`:** knows Israel's rules, including summer/winter time, so the conversion is always right. On Windows it needs the `tzdata` library.
+- **`str.removeprefix("Israel, ")`:** removes the text only if the string starts with it.
+- **Separation of concerns:** *what to say* (messages) is separate from *how to send it* (notifier).
+
+---
+
+## 11. `jobping/notifier.py`
+
+### General summary
+**Sends** messages (ADR-003). `Notifier` is the template; `EmailNotifier` sends
+through Gmail, using a separate JobPing account with an App Password read from
+the `.env` file. It's the same idea as the fetchers: a WhatsApp or Telegram
+notifier could be added later as another class, with nothing else changing.
+
+### Constants
+
+| Name | Value | Meaning |
+|---|---|---|
+| `GMAIL_HOST` / `GMAIL_PORT` | `smtp.gmail.com` / `587` | Gmail's sending server, on the port for STARTTLS |
+| `TIMEOUT_SECONDS` | 30 | Give up if Gmail doesn't answer |
+| `REQUIRED_SETTINGS` | `SMTP_USER`, `SMTP_APP_PASSWORD`, `ALERT_TO` | Must all be in `.env` |
+
+### Classes and functions
+
+| Name | What it does |
+|---|---|
+| `NotifyError` | Our error type for "the message could not be sent." Main (step 6) catches it, and the alert stays pending for a retry. |
+| `Notifier` | Abstract template: every notifier must have `send(message)`. |
+| `EmailNotifier.__init__(user, app_password, to, ...)` | Stores the settings. `smtp_class` can be replaced by a fake in tests. |
+| `EmailNotifier.from_env(env_file)` | **Factory method:** reads the three settings from `.env`, lists any that are missing in one clear error, and removes the spaces Google shows inside App Passwords. |
+| `EmailNotifier.send(message)` | Builds a plain-text email, connects to Gmail, **encrypts the connection (STARTTLS)**, logs in and sends. Any problem → `NotifyError`. |
+| `if __name__ == "__main__":` | Lets you send a **test email** by running `.venv\Scripts\python.exe -m jobping.notifier`. |
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **`EmailMessage`** (Python's built-in email object) | `send()` | Handles email formatting rules for us (headers, encoding of Hebrew, line endings). Writing raw email text by hand is error-prone. |
+| **tuple** `REQUIRED_SETTINGS` | constant | A fixed list that never changes, so a tuple (immutable) rather than a list. |
+| **list** `missing` | `from_env()` | Collects *all* missing settings, so the error lists them all at once, not one per try. |
+
+### Special things to know
+- **SMTP:** the standard protocol for *sending* email. Python has it built in (`smtplib`).
+- **STARTTLS:** connect normally, then **upgrade to an encrypted** connection *before* logging in, so the password is never sent in plain text. A test checks this order.
+- **Environment variables + `.env`:** secrets live outside the code. `load_dotenv` copies `.env` into `os.environ`. `.env` is in `.gitignore` (NFR-6).
+- **`except (smtplib.SMTPException, OSError)`:** catches two kinds of error in one line. `OSError` covers network problems (no internet, timeout).
+- **`if __name__ == "__main__":`** this code runs only when the file is **run directly**, not when another file imports it.
+- **Fake SMTP server in tests:** `smtp_class=FakeSMTP` records every step. No real email is sent, and the tests run offline. This is dependency injection again.
+
+---
+
+## 12. Config files
 
 | File | What it holds | Notes |
 |---|---|---|
@@ -427,9 +509,11 @@ and safer than first asking "does it exist?" and then inserting.
 
 **Why YAML?** It's easy for humans to read and edit, it supports comments, and it maps directly to Python lists and dicts.
 
+| `.env` (never uploaded) | Your real secrets: `SMTP_USER`, `SMTP_APP_PASSWORD`, `ALERT_TO` | Copy of `.env.example` with real values. In `.gitignore`. |
+
 ---
 
-## 11. Tests
+## 13. Tests
 
 Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
@@ -439,6 +523,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_relevance.py` | ~30 titles (many real ones from our research) that must pass or be rejected, using the real `relevance.yaml` |
 | `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, loading the real company config |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
+| `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
+| `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |
 | `tests/fixtures/workday_intel_page.json` | A **saved real answer** from Intel's site, used by the tests |
 
 ### Special things to know
@@ -453,7 +539,7 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 
 ---
 
-## 12. Glossary of Python ideas
+## 14. Glossary of Python ideas
 
 | Idea | One-line explanation | Used in |
 |---|---|---|
@@ -487,3 +573,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | **Context manager (`__enter__`/`__exit__`)** | What makes `with` work: automatic cleanup | repository |
 | **@staticmethod** | A helper method that uses neither `self` nor `cls` | repository |
 | **In-memory database (`":memory:"`)** | A temporary database that disappears when closed, ideal for tests | tests |
+| **SMTP / STARTTLS** | The email-sending protocol / upgrading the connection to encrypted before logging in | notifier |
+| **Environment variables / `.env`** | Settings and secrets kept outside the code | notifier |
+| **`if __name__ == "__main__":`** | Code that runs only when the file is run directly | notifier |
+| **Separation of concerns** | Each part has one job (e.g. writing text vs. sending it) | messages, notifier |
+| **Timezones (`ZoneInfo`)** | Convert UTC to local time correctly, including summer time | messages |
