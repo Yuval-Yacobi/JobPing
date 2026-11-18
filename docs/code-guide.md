@@ -15,6 +15,7 @@ structures it uses (and why), and the special Python ideas you need to know.
 6. [`jobping/fetchers/workday.py`](#6-jobpingfetchersworkdaypy) — the Workday adapter
    - 6b. [`jobping/fetchers/greenhouse.py`](#6b-jobpingfetchersgreenhousepy) — the Greenhouse adapter
    - 6c. [`jobping/locations.py`](#6c-jobpinglocationspy) — "is this location in Israel?"
+   - 6d. [`jobping/fetchers/eightfold.py`](#6d-jobpingfetcherseightfoldpy) — the Eightfold adapter
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -374,6 +375,51 @@ Companies write locations in many ways: `Tel Aviv`, `Herzliya`, `Israel - Raanan
 
 ---
 
+## 6d. `jobping/fetchers/eightfold.py`
+
+### General summary
+The adapter for companies on **Eightfold**: Amdocs today, and Microsoft and Qualcomm
+are ready in the config (`enabled: false`) because they currently block automated
+clients. It asks the site for jobs with `location=Israel`, reads all pages
+(10 per page), **double-checks** each job is really in Israel, and converts it to a
+`JobPosting`, with a **real posting date**.
+
+### Functions
+
+| Function | What it does |
+|---|---|
+| `__init__(company, client, *, host, domain, location, sleep)` | `host` = the careers site (`jobs.amdocs.com`). `domain` = which company's board (Eightfold hosts many companies). `location` defaults to `"Israel"`. |
+| `fetch()` | Page loop with `start` = 0, 10, 20... until a page is empty or `count` is reached. Keeps only Israeli positions. Stores by ID (no duplicates). Safety stop at 2,000. |
+| `_fetch_page(start)` | One request. Checks the **`status` inside the JSON body** is 200 (Eightfold can say "error" inside an HTTP 200 answer), and that `data.positions` is a list. Otherwise **fail loudly**. |
+| `_to_job(position)` | Translates one position. ID: `atsJobId` (the company's own ID), else `displayJobId`, else Eightfold's `id`. |
+| `_in_israel(position)` | `True` if `standardizedLocations` has the country code `IL` (e.g. `"Ra'anana, Center District, IL"` or just `"IL"`), or a location text names an Israeli place. |
+
+### Translation table (Eightfold → JobPosting)
+
+| Eightfold field | JobPosting field |
+|---|---|
+| `atsJobId` → `displayJobId` → `id` | `external_id` |
+| `name` | `title` |
+| `locations` (joined with `; `) | `location` |
+| `https://{host}` + `positionUrl` | `url` |
+| `postedTs` (Unix seconds) | `posted_at` (UTC) |
+
+### Data structures
+
+| Structure | Where | Why |
+|---|---|---|
+| **dict** `jobs` (ID → job) | `fetch()` | No duplicates, as in the other adapters. |
+| **dict** `params` | `_fetch_page` | The URL query (`?domain=...&location=...&start=...`). httpx builds and encodes the URL from it, safely. |
+
+### Special things to know
+- **Errors inside a "successful" answer:** HTTP says 200, but the body can say `"status": 403`. Checking only the HTTP code would miss it. Lesson: **validate the content, not just the envelope**.
+- **Defense in depth:** the site already filters by `location=Israel` (a free-text search), and we check again with the country code. Two independent checks are safer than one.
+- **`a or b or c`:** returns the **first** value that isn't empty/`None`, a short way to write fallbacks.
+- **Unix timestamp:** seconds since 1 Jan 1970 UTC. `datetime.fromtimestamp(ts, timezone.utc)` converts it.
+- **`enabled: false` in the config:** a company can be listed (with all its settings ready) without being checked. Microsoft and Qualcomm answer `429` to any automated client, so they stay off until that changes, and they don't trigger a "site broken" email every few runs.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -386,13 +432,13 @@ needs no code (NFR-5).
 | Function | What it does |
 |---|---|
 | `company_names(path)` | Returns `{key: display name}`, e.g. `{"nvidia": "NVIDIA"}`, for email subjects. Built with a **dict comprehension**. |
-| `load_fetchers(path, client)` | Reads the YAML. For each company: takes out `key`, `platform` and `name`, finds the class for the platform in `PLATFORMS`, and creates the fetcher with the remaining settings. An unknown platform → `ValueError` (fail fast). |
+| `load_fetchers(path, client)` | Reads the YAML. For each company: takes out `key`, `platform`, `name` and `enabled` (skips the company if `enabled: false`), finds the class for the platform in `PLATFORMS`, and creates the fetcher with the remaining settings. An unknown platform → `ValueError` (fail fast). |
 
 ### Data structures
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": WorkdayFetcher, "greenhouse": GreenhouseFetcher}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -686,6 +732,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_workday.py` | The Workday fetcher with a **fake site**: parsing a real saved answer, paging, duplicates, retries on 429, no retry on 404, failing loudly on a changed API, loading the real company config |
 | `tests/test_greenhouse.py` | The Greenhouse fetcher with a fake site and a saved real-format answer: calls the right URL, keeps only Israeli jobs, converts fields, posting time to UTC, fails loudly. Plus 16 location examples: Israeli places pass; `Chicago, IL`, `Lodi, CA`, `Remote` don't |
 | `tests/fixtures/greenhouse_page.json` | A Greenhouse answer in the real format (one New York job, two Israeli jobs) |
+| `tests/test_eightfold.py` | The Eightfold fetcher: sends domain + Israel location, converts a real-format position (ID, URL, Unix time), drops a non-Israeli job the site let through, reads all pages, **error inside the body** fails loudly, `enabled: false` companies are skipped |
+| `tests/fixtures/eightfold_page.json` | An Eightfold answer in the real format (two Israeli positions, one in India) |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

@@ -5,6 +5,7 @@
 #   key       short ID stored in the database (never change it later)
 #   name      display name for emails
 #   platform  which adapter to use (see jobping/fetchers/registry.py)
+#   enabled   optional; "false" = listed but not checked (default: true)
 #   ...       platform-specific settings
 #
 # Workday facet IDs come from the site's own "facets" list
@@ -145,5 +146,26 @@ companies:
   # Broadcom (broadcom.wd1 / broadcom / External_Career) is on Workday too, but had
   # NO jobs in Israel on 2026-11-18, so there is no Israel filter to use yet.
 
-  # Microsoft (platform: eightfold) comes in build step 7.
-  # It currently blocks automated clients: best-effort (ADR-001, Q-C).
+  # --- Eightfold: GET https://{host}/api/pcsx/search?domain={domain}&location=Israel
+
+  - key: amdocs
+    name: Amdocs
+    platform: eightfold
+    host: jobs.amdocs.com
+    domain: amdocs.com
+
+  # These two answer "429 Too Many Requests" to any automated client, even a single
+  # polite request (ADR-001, Q-C: best-effort). Ready to switch on if that changes.
+  - key: microsoft
+    name: Microsoft
+    platform: eightfold
+    host: apply.careers.microsoft.com
+    domain: microsoft.com
+    enabled: false
+
+  - key: qualcomm
+    name: Qualcomm
+    platform: eightfold
+    host: careers.qualcomm.com
+    domain: qualcomm.com
+    enabled: false

@@ -1,0 +1,47 @@
+{
+  "status": 200,
+  "error": {"message": "", "body": ""},
+  "data": {
+    "positions": [
+      {
+        "id": 563431015237409,
+        "displayJobId": "214339",
+        "name": "Commercial Legal Counsel",
+        "locations": ["Israel- RAANANA (Amdocs Site)"],
+        "standardizedLocations": ["Ra'anana, Center District, IL"],
+        "postedTs": 1794393754,
+        "department": null,
+        "creationTs": 1794383921,
+        "workLocationOption": "onsite",
+        "atsJobId": "214339",
+        "positionUrl": "/careers/job/563431015237409"
+      },
+      {
+        "id": 1970393557044256,
+        "displayJobId": "200062916",
+        "name": "Principal Software Engineer - CTO OFFICE",
+        "locations": ["Israel, Multiple Locations, Multiple Locations"],
+        "standardizedLocations": ["IL"],
+        "postedTs": 1793682912,
+        "department": "Software Engineering",
+        "creationTs": 1792522664,
+        "workLocationOption": "onsite",
+        "atsJobId": "200062916",
+        "positionUrl": "/careers/job/1970393557044256"
+      },
+      {
+        "id": 563431015000001,
+        "displayJobId": "214000",
+        "name": "Software Developer",
+        "locations": ["India- PUNE (Amdocs Site)"],
+        "standardizedLocations": ["Pune, Maharashtra, IN"],
+        "postedTs": 1794000000,
+        "atsJobId": "214000",
+        "positionUrl": "/careers/job/563431015000001"
+      }
+    ],
+    "count": 3,
+    "sortBy": "timestamp"
+  },
+  "metadata": {}
+}
