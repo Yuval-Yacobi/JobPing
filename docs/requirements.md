@@ -52,7 +52,7 @@ Starting keyword list, chosen by the user. It is meant to grow over time (✅ *D
 Matching logic (✅ *Decided*): the words are split into two groups, and a posting is relevant only if its title matches **at least one word from each group**:
 
 - **Level group** (is this a student job?): `student`, `intern`, `internship`
-- **Field group** (is it my field?): `software`, `hardware`, `computer science`, `data`
+- **Field group** (is it my field?): `software`, `hardware`, `computer science`, `data`, plus (added 2026-11-18, for common Israeli titles) `sw`, `hw`, `developer`, `development`, `algorithm`, `backend`, `frontend`, `fullstack`, `full stack`, `devops`, `cloud`, `verification`, `validation`. `engineer` is deliberately **not** included: it would let in mechanical and chemical engineering jobs. The live list is in `config/relevance.yaml`.
 
 Matching rules:
 - Case-insensitive.

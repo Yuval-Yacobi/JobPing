@@ -1,0 +1,45 @@
+# Relevance rules (requirements §5).
+#
+# A job title is relevant when it contains:
+#   - at least one word from "level"  (is it a student job?)
+#   - AND at least one word from "field"  (is it my field?)
+#   - AND no word from "exclude"
+#
+# Matching ignores upper/lower case, matches whole words only
+# ("intern" does not match "internal"), and accepts a plural "s"
+# ("student" also matches "students"). In phrases, a space also
+# matches a dash: "full stack" matches "Full-Stack".
+#
+# To add a word, just add a line. No code change needed.
+
+level:
+  - student
+  - intern
+  - internship
+
+field:
+  - software
+  - sw
+  - hardware
+  - hw
+  - computer science
+  - data
+  - developer
+  - development
+  - algorithm
+  - backend
+  - frontend
+  - fullstack
+  - full stack
+  - devops
+  - cloud
+  - verification
+  - validation
+
+exclude:
+  - senior
+  - staff
+  - principal
+  - manager
+  - director
+  - lead
