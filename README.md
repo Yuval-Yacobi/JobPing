@@ -2,8 +2,8 @@
 
 **Get an email within ~20 minutes when a tech company in Israel posts a student job in your field.**
 
-JobPing watches the careers sites of **104 tech companies** hiring in Israel, from Intel, Apple,
-NVIDIA and Mobileye to Wiz, Monday.com, Fiverr, SolarEdge and startups like VAST Data,
+JobPing watches the careers sites of **107 tech companies** hiring in Israel, from Intel, Apple,
+Amazon, NVIDIA and Mobileye to Wiz, Monday.com, Fiverr, SolarEdge and startups like VAST Data,
 DriveNets, AI21 Labs and Upwind. Every 20 minutes it checks for
 new postings, keeps only **student / intern** jobs in **software, hardware, data, algorithms,
 verification...**, and emails each new match with a direct link. Student positions fill fast,
@@ -29,8 +29,8 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
                                          │
      ┌───────────┬────────────┬─────────┼─────────┬───────────┬──────────┐
   Workday    Greenhouse     Comeet      Ashby     Lever     Eightfold
- (Intel,     (Wiz, JFrog,  (Fiverr,   (Monday,  (Mobileye, (Amdocs)
-  NVIDIA..)   Cato, ...)   VAST, ...) Lemonade) Cloudinary)
+ (Intel,     (Wiz, JFrog,  (Fiverr,   (Monday,  (Mobileye, (Amdocs,
+  NVIDIA..)   Cato, ...)   VAST, ...) Lemonade) Cloudinary)  HP)
      └───────────┴────────────┴─────────┼─────────┴───────────┴──────────┘
                                          ▼
                      JobPosting: one shared format for every site
@@ -59,8 +59,9 @@ Link:     https://marvell.wd1.myworkdayjobs.com/MarvellCareers/job/...
 | **Workday** | the careers site's JSON API | 9: Intel, NVIDIA, Salesforce, Marvell, Applied Materials, KLA, Cadence, Palo Alto Networks (+CyberArk), Philips |
 | **Ashby** | official public API | 6: Monday.com, Lemonade, Moon Active, HoneyBook, Snowflake, Redis |
 | **Lever** (global + EU) | official public API | 2: Mobileye, Cloudinary |
-| **Own site** | data embedded in the search page | 1: Apple (Google is skipped on purpose: its robots.txt disallows its job results) |
-| **Eightfold** | the careers site's JSON API | 1: Amdocs (Microsoft, Qualcomm configured but disabled: they block automated clients) |
+| **Own site** | data embedded in the search page / the JSON behind it | 2: Apple, Amazon (Google is skipped on purpose: its robots.txt disallows its job results) |
+| **Eightfold** | the careers site's JSON API | 2: Amdocs, HP (Microsoft, Qualcomm configured but disabled: they block automated clients) |
+| **Phenom** | data embedded in the search page | 1: Cisco |
 
 **The full list of companies:** [`docs/companies.md`](docs/companies.md) (generated from the config).
 How each company's platform was identified is documented in [`docs/research/`](docs/research/).
@@ -96,7 +97,7 @@ Every technical decision was discussed and written down **before** coding:
 ## Tech stack
 
 **Python 3.14**: `httpx` (HTTP), `sqlite3` (database, hand-written SQL behind a repository
-layer, with schema migrations), `smtplib` (email), `PyYAML` (config), `pytest` (153 tests,
+layer, with schema migrations), `smtplib` (email), `PyYAML` (config), `pytest` (171 tests,
 fully offline with `httpx.MockTransport`, fake SMTP and in-memory databases).
 Runs on Windows Task Scheduler.
 
@@ -134,7 +135,7 @@ jobping/
   main.py         one complete run
 config/           companies.yaml, relevance.yaml
 docs/             requirements, data model, ADRs, research, code guide
-tests/            153 tests + real-format API responses (fixtures)
+tests/            171 tests + real-format API responses (fixtures)
 scripts/          Windows Task Scheduler setup
 ```
 

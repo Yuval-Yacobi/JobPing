@@ -287,6 +287,15 @@ companies:
   # Apple: no public API; the search page embeds the results as JSON (fetchers/apple.py).
   # Google is NOT here on purpose: its robots.txt disallows /about/careers/applications/jobs/results.
   - {key: apple, name: Apple, platform: apple}
+  # Amazon: an open JSON search behind amazon.jobs (fetchers/amazon.py). robots.txt allows it.
+  - {key: amazon, name: Amazon, platform: amazon}
+
+  # --- Phenom: the search page embeds its results as JSON (fetchers/phenom.py).
+  - key: cisco
+    name: Cisco
+    platform: phenom
+    host: careers.cisco.com
+
 
   # --- Eightfold: GET https://{host}/api/pcsx/search?domain={domain}&location=Israel
 
@@ -295,6 +304,13 @@ companies:
     platform: eightfold
     host: jobs.amdocs.com
     domain: amdocs.com
+
+  # HP's Eightfold site; robots.txt explicitly allows /api/pcsx.
+  - key: hp
+    name: HP
+    platform: eightfold
+    host: apply.hp.com
+    domain: hp.com
 
   # These two answer "429 Too Many Requests" to any automated client, even a single
   # polite request (ADR-001, Q-C: best-effort). Ready to switch on if that changes.

@@ -173,6 +173,20 @@ purpose: accounting firms, not tech companies.
 | **Meta** | `metacareers.com`: jobs load through private GraphQL calls; almost nothing in the page. | ❌ Not realistic. |
 | **Rakuten Viber** | `viber.com/en/careers` shows no platform fingerprint. Jobs exist in Ramat Gan (per LinkedIn). | ⏳ Needs the user's browser check (one job link). |
 
+## Pass 9: Amazon, IBM, Cisco, Dell, HP (2026-12-04, the user's request)
+
+A few polite requests per company; robots.txt checked for each one.
+
+| Company | Finding | Decision |
+|---|---|---|
+| **Amazon** | Own site. `www.amazon.jobs/en/search.json?normalized_country_code[]=ISR&result_limit=100&offset=N&sort=recent` → `{"error", "hits", "jobs"}`. **156 jobs** in Israel (Haifa, Tel Aviv: Annapurna Labs, AWS, Prime Video). robots.txt disallows only `/internal`. Dates are days only (`"December  3, 2026"`). | ✅ Added (`fetchers/amazon.py`). **8 relevant student jobs** on day one. |
+| **Cisco** | Phenom. `careers.cisco.com/global/en/search-results?qcountry=Israel&from=N` embeds `phApp.ddo = {...}` → `eagerLoadRefineSearch.totalHits` + `data.jobs` (10 per page). **49 jobs** (Tel Aviv, Caesarea). ⚠️ Adding `&s=1` drops the country filter (1,382 jobs). Some jobs are multi-location (listed as Zurich, also in Tel Aviv). Apply links go to Workday, but **we read Phenom, so no extra Workday traffic**. robots.txt doesn't disallow search results. | ✅ Added (`fetchers/phenom.py`, usable for other Phenom companies). |
+| **HP** | `jobs.hp.com` is a WordPress page around **Eightfold** at `apply.hp.com` (domain `hp.com`). **13 jobs** (Ness Ziona, Kiryat Gat: HP Indigo). robots.txt **explicitly allows** `/api/pcsx`. | ✅ Added: **config only** (existing Eightfold adapter). |
+| **IBM** | Own search API (`www-api.ibm.com/search/api/v2`, Elasticsearch-style) works, but **0 jobs** in Israel (searched by country and by Haifa / Tel Aviv / Petah Tikva / Rehovot). | ⏸️ Skipped for now: an adapter with nothing to find. Re-check later. |
+| **Dell** | `jobs.dell.com` redirects to **Oracle Recruiting** (`enterpriseplatform.dell.com/hcmUI/CandidateExperience`). Not tested further. | ⏳ Later: a new platform, worth researching on its own (other companies may use it too). |
+
+**Total after pass 9: 107 companies.**
+
 ## Recommended order (to be decided together)
 
 1. **Workday companies:** config only, no new code. Proves NFR-5 ("a new company is configuration only").

@@ -20,6 +20,8 @@ structures it uses (and why), and the special Python ideas you need to know.
    - 6f. [`jobping/fetchers/ashby.py`](#6f-jobpingfetchersashbypy) — the Ashby adapter
    - 6g. [`jobping/fetchers/comeet.py`](#6g-jobpingfetcherscomeetpy) — the Comeet adapter
    - 6h. [`jobping/fetchers/apple.py`](#6h-jobpingfetchersapplepy) — the Apple adapter (a company's own site)
+   - 6i. [`jobping/fetchers/amazon.py`](#6i-jobpingfetchersamazonpy) — the Amazon adapter (a company's own site)
+   - 6j. [`jobping/fetchers/phenom.py`](#6j-jobpingfetchersphenompy) — the Phenom adapter (Cisco)
 7. [`jobping/fetchers/registry.py`](#7-jobpingfetchersregistrypy) — builds fetchers from config
 8. [`jobping/schema.sql`](#8-jobpingschemasql) — the database tables
 9. [`jobping/repository.py`](#9-jobpingrepositorypy) — the only code that talks to the database
@@ -597,6 +599,73 @@ respects what sites ask (ADR-001), so Google isn't watched.
 
 ---
 
+## 6i. `jobping/fetchers/amazon.py`
+
+### General summary
+Amazon's own careers site, `amazon.jobs`. Its search page gets its results from a JSON
+address that anyone can call: `www.amazon.jobs/en/search.json`. JobPing asks it for
+Israel only (`normalized_country_code[]=ISR`), newest first, **100 jobs per request**
+(`offset=0, 100, ...`), with a 2-second pause between requests. Amazon's `robots.txt`
+allows this (it only disallows `/internal` pages).
+
+### Functions and constants
+
+| Name | What it is / does |
+|---|---|
+| `PAGE_SIZE = 100` | The most jobs Amazon returns per request, so ~156 Israeli jobs = 2 requests |
+| `fetch()` | Asks page after page (`offset` = how many we already have) until we have `hits` jobs or a page is empty. Double-checks `country_code == "ISR"`, then `convert_all`. |
+| `_fetch_page(offset)` | One request. **Fails loudly** if the answer isn't JSON, has no `jobs` list, or has a non-empty `error` field. |
+| `_to_job(posting)` | Requires `id_icims` (Amazon's job number, e.g. `10612746`), `title`, `job_path`. Link: `www.amazon.jobs` + `job_path`. Location: `city`. |
+| `_parse_date(text)` | `"December  3, 2026"` → midnight UTC that day. Unreadable → `None` (the date is optional). |
+
+### Translation table (Amazon → JobPosting)
+
+| Amazon field | JobPosting field |
+|---|---|
+| `id_icims` | `external_id` |
+| `title` | `title` |
+| `city` (or `location`) | `location` |
+| `"https://www.amazon.jobs" + job_path` | `url` |
+| `posted_date` (a day, no time) | `posted_at` |
+
+### Special things to know
+- **Two spaces in the date:** Amazon writes `"December  3, 2026"` (two spaces before a one-digit day). `" ".join(text.split())` turns any run of spaces into one space before parsing.
+- **`strptime("%B %d, %Y")`:** "string parse time". `%B` = full month name, `%d` = day, `%Y` = 4-digit year. It's the opposite of `strftime` (formatting).
+- **A date without a time:** Amazon gives only the day, so we store midnight UTC. Our model requires a timezone, so `.replace(tzinfo=timezone.utc)` adds one.
+- **`"normalized_country_code[]"`:** the `[]` in the name is how this site receives a *list* parameter. It's part of the name, and httpx encodes it as `%5B%5D`.
+
+---
+
+## 6j. `jobping/fetchers/phenom.py`
+
+### General summary
+**Phenom** is a hiring platform used by large companies. Cisco's site
+`careers.cisco.com` runs on it. Like Apple, there's no public API, but the search page
+**embeds its results as JSON**: `phApp.ddo = {...}`. JobPing asks for
+`/global/en/search-results?qcountry=Israel&from=0, 10, 20...` (10 jobs per page),
+with a 2-second pause before each page.
+
+It's named after the **platform**, not after Cisco, so another company on Phenom can be
+added with config only (`platform: phenom`, `host: ...`).
+
+### Functions and constants
+
+| Name | What it is / does |
+|---|---|
+| `EMBEDDED_DATA` | A regex that finds `phApp.ddo = {...};` up to the next `phApp.` statement |
+| `fetch()` | Reads pages until it has `totalHits` jobs or a page is empty (a `for ... else` raises after 100 pages). Double-checks Israel, then `convert_all`. |
+| `_fetch_page(start)` | One page. Finds the embedded data, decodes it **once**, reads `eagerLoadRefineSearch.data.jobs`. Otherwise **fails loudly**. |
+| `_in_country(posting)` | Keeps a job if its main `country` is Israel, **or** any place in its `multi_location` list is in Israel (`is_in_israel`). |
+| `_to_job(posting)` | Requires `jobId`, `title`. Link: `careers.cisco.com/global/en/job/<jobId>`. Date: `postedDate`. Location: the job's **Israeli** places. |
+
+### Special things to know
+- **Multi-location jobs (a real case):** one Cisco job is listed as "Zurich, Switzerland" but is also open in Tel Aviv. Checking only `country` would lose it, and showing only `location` would say "Zurich" in your email. So both the filter and the location look at **all** its places.
+- **The `s=1` trap:** the site's own "next page" link adds `&s=1`, and that **drops the Israel filter** (49 jobs → 1,382 worldwide). Found while testing; there's a test for it.
+- **Decoded once, not twice:** Apple's data is JSON *inside a string*, while Phenom's is a plain JavaScript object, which is already valid JSON.
+- **Non-greedy regex `.*?`:** stops at the **first** `}; phApp.`, not the last one in the page.
+
+---
+
 ## 7. `jobping/fetchers/registry.py`
 
 ### General summary
@@ -616,7 +685,7 @@ needs no code (NFR-5).
 
 | Structure | Where | Why |
 |---|---|---|
-| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ..., "comeet": ..., "apple": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
+| **dict** `PLATFORMS` (name → class) | `{"workday": ..., "greenhouse": ..., "eightfold": ..., "lever": ..., "ashby": ..., "comeet": ..., "phenom": ..., "apple": ..., "amazon": ...}` | A **lookup table**: choose the class by name in O(1), with no long `if/elif` chain. A new platform = one new line. |
 | **dict** copy `settings = dict(entry)` | inside the loop | `.pop()` removes keys, so we work on a **copy** and never change the original config data. |
 | **list** `fetchers` | the result | One fetcher per company, in config order. |
 
@@ -948,6 +1017,8 @@ Run all tests: `.venv\Scripts\python.exe -m pytest -v`
 | `tests/test_comeet.py` | The Comeet fetcher: URL with company ID + token, keeps public Israeli positions (by country or city), prefers the company's own job link, wrong token fails clearly, **unquoted YAML ID is caught** |
 | `tests/fixtures/comeet_positions.json` | A Comeet answer in the real format (Herzliya, Kyiv, Tel Aviv by city, and an internal-only position) |
 | `tests/test_apple.py` | The Apple fetcher with fake HTML pages built like Apple's (JSON inside `JSON.parse("...")`): asks for Israel page by page, reads all pages, converts a job (link, GMT date), drops non-Israel jobs, a redesigned page or new data format fails loudly |
+| `tests/test_amazon.py` | The Amazon fetcher with a fake `search.json`: asks for Israel newest first, reads all pages (100 each), converts a real-format job (link, date), drops non-Israel jobs, reads Amazon dates (including the double space), an `error` in the answer or a changed format fails loudly |
+| `tests/test_phenom.py` | The Phenom (Cisco) fetcher with fake HTML pages built like Cisco's (`phApp.ddo = {...}`): asks for Israel **without `s=1`**, reads all pages, converts a job, keeps a multi-location job (Zurich + Tel Aviv) and shows its Israeli place, drops other countries, a redesigned page fails loudly |
 | `tests/test_repository.py` | The database, using a fresh **in-memory** database per test and a **fake clock**: new vs. seen jobs, `last_seen_at`, UTC times, one alert per job, the database's own rules (unique, foreign key, check), retrying failed sends, first-run detection, recent runs |
 | `tests/test_messages.py` | Email text: the agreed subject format, one-line subjects, Israel time, summary with 0 / 1 / many jobs, health message |
 | `tests/test_notifier.py` | Sending, with a **fake SMTP server**: correct From/To/Subject, plain text, Gmail address and port, **encrypt before login**, errors become `NotifyError`, reading `.env` |

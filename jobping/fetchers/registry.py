@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import yaml
 
+from jobping.fetchers.amazon import AmazonFetcher
 from jobping.fetchers.apple import AppleFetcher
 from jobping.fetchers.ashby import AshbyFetcher
 from jobping.fetchers.base import Fetcher, FetchError
@@ -12,6 +13,7 @@ from jobping.fetchers.comeet import ComeetFetcher
 from jobping.fetchers.eightfold import EightfoldFetcher
 from jobping.fetchers.greenhouse import GreenhouseFetcher
 from jobping.fetchers.lever import LeverFetcher
+from jobping.fetchers.phenom import PhenomFetcher
 from jobping.fetchers.workday import WorkdayFetcher
 
 # Which adapter class handles each platform. A new platform = one new line here.
@@ -22,7 +24,9 @@ PLATFORMS: dict[str, type[Fetcher]] = {
     "lever": LeverFetcher,
     "ashby": AshbyFetcher,
     "comeet": ComeetFetcher,
+    "phenom": PhenomFetcher,   # page-embedded data (Cisco)
     "apple": AppleFetcher,     # a company's own site: one adapter for one company
+    "amazon": AmazonFetcher,   # a company's own site: one adapter for one company
 }
 
 

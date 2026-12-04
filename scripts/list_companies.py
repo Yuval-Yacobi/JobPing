@@ -24,6 +24,8 @@ PLATFORM_INFO = {
     "lever": ("Lever", "official public API"),
     "eightfold": ("Eightfold", "the careers site's JSON API"),
     "apple": ("Apple (own site)", "job data embedded in its search page"),
+    "amazon": ("Amazon (own site)", "the JSON behind its search page"),
+    "phenom": ("Phenom", "job data embedded in the search page"),
 }
 
 

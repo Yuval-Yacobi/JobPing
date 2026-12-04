@@ -1,6 +1,6 @@
 # Companies JobPing Watches
 
-> **104 companies** hiring in Israel. Generated on 18 Nov 2026
+> **107 companies** hiring in Israel. Generated on 04 Dec 2026
 > from `config/companies.yaml` by `scripts/list_companies.py`. Don't edit by hand.
 
 ## Summary
@@ -11,10 +11,12 @@
 | Greenhouse | official public API | 41 |
 | Workday | the careers site's JSON API | 9 |
 | Ashby | official public API | 6 |
+| Eightfold | the careers site's JSON API | 2 |
 | Lever | official public API | 2 |
+| Amazon (own site) | the JSON behind its search page | 1 |
 | Apple (own site) | job data embedded in its search page | 1 |
-| Eightfold | the careers site's JSON API | 1 |
-| **Total** | | **104** |
+| Phenom | job data embedded in the search page | 1 |
+| **Total** | | **107** |
 
 ## Comeet (44)
 
@@ -136,24 +138,37 @@
 | 99 | Redis | `redis` |
 | 100 | Snowflake | `snowflake` |
 
+## Eightfold (2)
+
+| # | Company | Config key |
+|---|---|---|
+| 101 | Amdocs | `amdocs` |
+| 102 | HP | `hp` |
+
 ## Lever (2)
 
 | # | Company | Config key |
 |---|---|---|
-| 101 | Cloudinary | `cloudinary` |
-| 102 | Mobileye | `mobileye` |
+| 103 | Cloudinary | `cloudinary` |
+| 104 | Mobileye | `mobileye` |
+
+## Amazon (own site) (1)
+
+| # | Company | Config key |
+|---|---|---|
+| 105 | Amazon | `amazon` |
 
 ## Apple (own site) (1)
 
 | # | Company | Config key |
 |---|---|---|
-| 103 | Apple | `apple` |
+| 106 | Apple | `apple` |
 
-## Eightfold (1)
+## Phenom (1)
 
 | # | Company | Config key |
 |---|---|---|
-| 104 | Amdocs | `amdocs` |
+| 107 | Cisco | `cisco` |
 
 ## Listed but not checked (2)
 
